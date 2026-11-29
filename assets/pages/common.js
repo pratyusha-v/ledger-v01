@@ -36,18 +36,18 @@ export async function teacherSidebar(ctx, { classId, gradeId, browse = false } =
     };
     filter.addEventListener('input', draw);
     draw();
-    mount(ctx.aside, filter, list);
+    mount(ctx.aside, h('div', { class: 'side-card side-dark' }, filter, list));
     return;
   }
 
   // Homeroom attendance lives on the class's own Attendance tab, so only classes are listed.
   const homeroomIds = new Set(homeroom.map((g) => g.id));
-  mount(ctx.aside,
+  mount(ctx.aside, h('div', { class: 'side-card side-dark' },
     h('div', { class: 'side-h' }, 'My Classes'),
     own.length ? own.map((c) => h('a', { class: 'side-link side-class', href: ctx.link('Main', { class: c.id }), 'aria-current': c.id === classId ? 'true' : undefined },
       h('small', { class: 'side-grade' }, c.grade.name), h('span', {}, c.subject.name),
       homeroomIds.has(c.grade_id) ? h('small', { class: 'side-star' }, h('span', { 'aria-hidden': 'true' }, '★ '), 'Class teacher') : null))
-      : h('p', { class: 'muted small', style: 'padding: 0 10px' }, 'No classes assigned yet.'));
+      : h('p', { class: 'muted small', style: 'padding: 0 10px' }, 'No classes assigned yet.')));
 }
 
 // Admin side column: filter every class by grade, subject and teacher.

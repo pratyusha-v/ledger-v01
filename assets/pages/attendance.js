@@ -35,7 +35,7 @@ export async function render(ctx) {
   }
   await classSidebar(ctx, { classId: cls?.id, gradeId: grade.id, browse: !ctx.isAdmin && !!cls && cls.teacher_id !== ctx.me.id });
   // Teachers reach attendance from a class, so the breadcrumb goes through its gradebook.
-  if (!ctx.isAdmin && cls) setParents([[className(cls), ctx.link(cls.teacher_id === ctx.me.id ? 'Main' : 'AllClasses', { class: cls.id })]]);
+  if (!ctx.isAdmin && cls) setParents([[className(cls), ctx.link(cls.teacher_id === ctx.me.id ? 'Main' : 'AllClasses', { class: cls.id })]], cls.teacher_id === ctx.me.id ? 'classes' : 'all');
 
   const year = await getCurrentYear();
   const roster = await gradeRoster(grade.id);
@@ -52,6 +52,9 @@ export async function render(ctx) {
   const ytd = new Map(ids.map((id) => [id, { total: 0, present: 0 }]));
   ytdRows.forEach((r) => { const t = ytd.get(r.student_id); t.total++; if (r.status !== 'A') t.present++; });
   const ytdText = (id) => { const t = ytd.get(id); return t.total ? pct((t.present / t.total) * 100) : '—'; };
+  // Teachers see the statuses written out; admins keep the compact P / A / L picker.
+  const words = !ctx.isAdmin;
+  const STATUS = { P: 'Present', A: 'Absent', L: 'Late' };
 
   const parts = [searchBack(ctx), header].filter(Boolean);
   if (cls) parts.push(classTabs(ctx, cls, 'attendance'));
@@ -95,8 +98,9 @@ export async function render(ctx) {
   const drawCounts = () => {
     const v = [...state.values()];
     const c = (k) => v.filter((x) => x.status === k).length;
-    mount(counts, [['Present', c('P'), 'ok'], ['Absent', c('A'), 'bad'], ['Late', c('L'), 'warn'], ['Not marked', c(''), '']]
-      .map(([l, n, k]) => h('span', { class: 'tag' + (k ? ' ' + k : '') }, `${n} ${l}`)));
+    const rows = [['Present', c('P'), 'ok'], ['Absent', c('A'), 'bad'], ['Late', c('L'), 'warn']];
+    if (!words) rows.push(['Not marked', c(''), '']);
+    mount(counts, rows.map(([l, n, k]) => h('span', { class: 'tag' + (k ? ' ' + k : '') }, `${n} ${l}`)));
   };
 
   const dateIn = input({ type: 'date', value: date, style: 'width: auto', 'data-no-dirty': true, onchange: async (e) => {
@@ -105,10 +109,13 @@ export async function render(ctx) {
   const body = h('tbody', {}, roster.map((s) => {
     const st = state.get(s.id);
     const statusCell = canEdit
-      ? h('div', { class: 'seg', role: 'radiogroup', 'aria-label': `${studentName(s)} status` }, ['P', 'A', 'L'].map((k) => h('label', {},
-        h('input', { type: 'radio', name: 'st' + s.id, value: k, checked: st.status === k, onchange: () => { st.status = k; drawCounts(); } }),
-        h('span', {}, k))))
-      : st.status ? ({ P: 'Present', A: 'Absent', L: 'Late' })[st.status] : h('span', { class: 'muted' }, 'Not marked');
+      ? h('div', { class: 'seg' + (words ? ' words' : ''), role: 'radiogroup', 'aria-label': `${studentName(s)} status` }, ['P', 'A', 'L'].map((k) => h('label', {},
+        h('input', { type: 'radio', name: 'st' + s.id, value: k, checked: st.status === k,
+          onchange: () => { st.status = k; drawCounts(); },
+          // Clicking the status that's already chosen clears it again.
+          onclick: (e) => { if (st.status !== k) return; e.target.checked = false; st.status = ''; drawCounts(); guard?.mark(); } }),
+        h('span', {}, words ? STATUS[k] : k))))
+      : st.status ? STATUS[st.status] : h('span', { class: 'muted' }, words ? '—' : 'Not marked');
     const remark = canEdit
       ? input({ value: st.remark, placeholder: 'Remark', style: 'height: 34px; min-width: 160px', 'aria-label': `Remark for ${studentName(s)}`, oninput: (e) => { st.remark = e.target.value; } })
       : st.remark || '—';
@@ -128,8 +135,13 @@ export async function render(ctx) {
     const rows = roster.filter((s) => state.get(s.id).status).map((s) => ({
       student_id: s.id, on_date: date, grade_id: grade.id, status: state.get(s.id).status, remark: state.get(s.id).remark, marked_by: ctx.me.id,
     }));
-    if (!rows.length) throw new Error('Mark at least one student first.');
-    must(await db.from('attendance').upsert(rows));
+    // Students whose status was cleared lose that day's saved record.
+    const cleared = roster.filter((s) => !state.get(s.id).status && today.some((r) => r.student_id === s.id)).map((s) => s.id);
+    if (!rows.length && !cleared.length) throw new Error('Mark at least one student first.');
+    if (rows.length) must(await db.from('attendance').upsert(rows));
+    if (cleared.length) must(await db.from('attendance').delete().eq('on_date', date).in('student_id', cleared));
+    cleared.forEach((id) => { const i = today.findIndex((r) => r.student_id === id); if (i >= 0) today.splice(i, 1); });
+    rows.forEach((r) => { if (!today.some((x) => x.student_id === r.student_id)) today.push(r); });
     guard?.clear();
     toast(`Attendance saved for ${fmtDate(date)}`);
   }).catch(() => {}) }) : null;
@@ -137,9 +149,9 @@ export async function render(ctx) {
 
   parts.push(h('div', { class: 'spread' }, h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Date'), dateIn, counts), h('div', { class: 'row' }, actions)));
   parts.push(h('div', { class: 'tbx' }, h('table', { class: 'tt' },
-    h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'Roll No.'), h('th', {}, 'Student'), h('th', {}, 'Status'), h('th', {}, 'Remark'), h('th', { class: 'num' }, 'Year to date'))),
+    h('thead', {}, h('tr', {}, h('th', { class: 'num' }, 'Roll No.'), h('th', {}, 'Student'), h('th', {}, 'Status'), h('th', {}, 'Remark'), h('th', { class: 'num' }, words ? 'Total attendance' : 'Year to date'))),
     body)));
-  parts.push(h('p', { class: 'muted small', style: 'margin: 0' }, 'P = Present · A = Absent · L = Late. ', canEdit
+  parts.push(h('p', { class: 'muted small', style: 'margin: 0' }, words ? (canEdit ? 'Click a chosen status again to clear it. ' : '') : 'P = Present · A = Absent · L = Late. ', canEdit
     ? (ctx.isAdmin ? 'As an admin you can take or correct attendance for any class.' : 'Subject teachers see this attendance read-only in their own class pages.') : ''));
   mount(ctx.main, h('div', { class: 'stack' }, parts));
   drawCounts();

@@ -165,7 +165,7 @@ export async function render(ctx) {
   const editable = (ctx.isAdmin || own) && !cls.year?.closed;
   const browse = !ctx.isAdmin && !own;
   await classSidebar(ctx, { classId: id, browse });
-  if (!ctx.isAdmin && ctx.aside?.isConnected) ctx.aside.append(h('div', { class: 'side-sep' }), await classStatsList(cls));
+  if (!ctx.isAdmin && ctx.aside?.isConnected) ctx.aside.append(h('div', { class: 'side-card' }, await classStatsList(cls)));
 
   const [roster, evalCount] = await Promise.all([getRoster(id), db.from('evaluations').select('id', { count: 'exact', head: true }).eq('class_id', id)]);
   const actions = [];

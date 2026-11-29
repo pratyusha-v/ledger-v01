@@ -116,7 +116,9 @@ function decorate() {
   if (section && !isLanding) trail.push([sectionLabel, `${landing}.html`]);
   if (!section && OTHER[page]) trail.push(['Dashboard', `${HOME}.html`]);
   parents.forEach((p) => trail.push(p));
-  const crumbs = trail.length ? h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('ol', {},
+  // Teacher attendance pages keep only the back link, no breadcrumb trail.
+  const noTrail = !admin && ['Attendance', 'AttendanceView'].includes(page);
+  const crumbs = trail.length && !noTrail ? h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('ol', {},
     trail.map(([label, href]) => h('li', {}, h('a', { href }, label))),
     h('li', {}, h('span', { 'aria-current': 'page' }, tab ? tab[1] : CRUMB[page] || named)))) : null;
   // Only touch the page when the trail changed, so redraws don't loop.

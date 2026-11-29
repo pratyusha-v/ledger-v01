@@ -991,3 +991,26 @@ body.teacher nav.tabs[aria-label="Class sections"] .tab {
 body.teacher nav.tabs[aria-label="Class sections"] .tab:hover { background: var(--t-blue-light, #E7EEFC); color: var(--t-navy, #1F2350) !important; }
 body.teacher nav.tabs[aria-label="Class sections"] .tab.on,
 body.teacher nav.tabs[aria-label="Class sections"] a[aria-current] { background: var(--t-navy, #1F2350) !important; color: var(--white) !important; }
+
+/* ---------- Teacher class column: a dark class list card, a white stats card ---------- */
+body.teacher aside {
+  background: transparent !important; border: none !important; box-shadow: none; padding: 0 !important;
+  display: flex; flex-direction: column; gap: 16px !important; overflow: visible;
+}
+.side-card { display: flex; flex-direction: column; gap: 4px; padding: 16px 10px; border-radius: var(--t-r, 18px); background: var(--white); border: 1px solid rgba(46, 36, 48, 0.05); box-shadow: var(--t-card-shadow); }
+.side-card.side-dark { background: var(--ink); border-color: var(--ink); }
+.side-dark .side-h { color: rgba(255, 255, 255, 0.55); }
+.side-dark .side-link { color: rgba(255, 255, 255, 0.85) !important; }
+.side-dark .side-link small { color: rgba(255, 255, 255, 0.55); }
+body.teacher .side-dark .side-class > span { color: var(--white); }
+body.teacher .side-dark .side-class .side-grade { color: rgba(255, 255, 255, 0.55); }
+body.teacher .side-dark .side-class .side-star { color: #FFC27A; }
+body.teacher aside .side-dark a:not([aria-current]):hover { background: rgba(255, 255, 255, 0.08) !important; }
+body.teacher aside .side-dark a[aria-current] { background: rgba(255, 255, 255, 0.12) !important; box-shadow: inset 3px 0 0 var(--saffron); }
+body.teacher aside .side-dark a[aria-current] > span { color: var(--white); }
+.side-dark .in { background: rgba(255, 255, 255, 0.1) !important; border-color: rgba(255, 255, 255, 0.18) !important; color: var(--white) !important; }
+.side-dark .in::placeholder { color: rgba(255, 255, 255, 0.5); }
+.side-dark a:focus-visible { outline: 3px solid var(--saffron) !important; outline-offset: 1px; }
+
+/* Attendance picker with the statuses written out. */
+.seg.words span { width: auto; padding: 0 14px; }
