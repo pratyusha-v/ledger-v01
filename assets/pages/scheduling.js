@@ -83,9 +83,13 @@ async function termsPage(ctx) {
 
   mount(ctx.main, h('div', { class: 'stack' },
     backLink('Back to Timetable', 'AdminTimetable.html'),
-    pageHead('Terms and Period Times', 'Set the academic year’s terms and the daily bell schedule used by the timetable.', [save]),
+    pageHead('Terms and Period Times', 'Set the academic year’s two terms and the daily bell schedule used by the timetable.', [save]),
     card(h('span', { class: 'row', style: 'width: 100%; justify-content: space-between' }, `Academic Year ${year.name}`,
-      btn('Add Term', { small: true, icon: 'plus', onclick: () => { termRows.push({ name: `Term ${termRows.length + 1}` }); drawTerms(); } })), termBox),
+      // The school year has two terms (the database allows no more).
+      btn('Add Term', { small: true, icon: 'plus', onclick: () => {
+        if (termRows.length >= 2) { toast('The school year has two terms.', true); return; }
+        termRows.push({ name: `Term ${termRows.length + 1}` }); drawTerms();
+      } })), termBox),
     card(h('span', { class: 'row', style: 'width: 100%; justify-content: space-between' }, 'Daily periods',
       btn('Add Period', { small: true, icon: 'plus', onclick: () => { periodRows.push({ name: `Period ${periodRows.filter((p) => p.kind !== 'break').length + 1}`, kind: 'class' }); drawPeriods(); } })), periodBox)));
 }

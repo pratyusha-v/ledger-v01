@@ -1087,3 +1087,14 @@ body.teacher .card-dark .btn.p:hover { background: var(--t-blue-light, #E7EEFC) 
 .combo-list { color: var(--ink); }
 .combo-caret svg, .combo-caret svg path { color: inherit !important; stroke: var(--ink) !important; }
 .card-dark .combo-caret svg, .card-dark .combo-caret svg path { stroke: var(--white) !important; }
+
+/* ---------- Student profile (teacher) ---------- */
+/* PTM attendance as one small strip. */
+.ptm-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 12px; border-radius: 12px; background: #FAF9FC; border: 1px solid var(--hairline); font-size: 13px; }
+.ptm-strip > b { font-size: 13px; margin-right: 4px; }
+.ptm { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12.5px; }
+.ptm.yes { background: var(--t-teal-light, #DDF3F0); color: var(--t-teal, #1F8F86); }
+.ptm.no { background: #F1EEF4; color: var(--muted); }
+/* Section nav in the side column: keep it in view and give sections room below the top. */
+body.teacher main section.card[id] { scroll-margin-top: 24px; }
+html:has(body.teacher) { scroll-behavior: smooth; }

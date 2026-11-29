@@ -9,6 +9,8 @@ import { siblingPicker } from './assign.js';
 const SECTIONS = [['personal', 'Personal'], ['family', 'Family & Contact'], ['health', 'Health'], ['attendance', 'Attendance'],
   ['subjects', 'Subjects'], ['cocurricular', 'Co-Curricular'], ['documents', 'Documents & Admin']];
 const MONTH_ORDER = [6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4];
+// The school year has two terms.
+const TERMS = [1, 2];
 const MONTH_NAMES = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const kv = (pairs) => h('dl', { class: 'kv' }, pairs.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v === null || v === undefined || v === '' ? '—' : v))));
@@ -49,7 +51,7 @@ function marksTable(r, testHref) {
 export async function render(ctx) {
   const id = Number(param('id'));
   const s = id ? must(await db.from('students').select('*, grade:grade_levels(id, name)').eq('id', id).maybeSingle()) : null;
-  await classSidebar(ctx, {});
+  if (ctx.isAdmin) await classSidebar(ctx, {});
   if (!s) { mount(ctx.main, emptyState('Student not found', 'Search for the student by name or admission number.', btn('Students', { href: ctx.link('SearchStart') }), 'search')); return; }
 
   const [year, years, settings] = await Promise.all([getCurrentYear(), getYears(), getSettings()]);
@@ -69,6 +71,8 @@ export async function render(ctx) {
   const evals = classes.length ? must(await db.from('evaluations').select('*').in('class_id', classes.map((c) => c.id)).order('held_on')) : [];
   const marks = evals.length ? must(await db.from('marks').select('*').eq('student_id', id).in('evaluation_id', evals.map((e) => e.id))) : [];
   const admin = ctx.isAdmin;
+  // The student's class teacher edits personal details, family and documents too.
+  const canEdit = admin || grades.find((g) => g.id === s.grade_id)?.class_teacher_id === ctx.me.id;
   const reload = () => render(ctx);
   const saveProfile = async (patch) => { must(await db.from('students').update({ profile: { ...profile, ...patch } }).eq('id', id)); toast('Saved'); reload(); };
   const editBtn = (onclick, label = 'Edit') => (admin ? btn(label, { small: true, icon: 'edit', onclick }) : null);
@@ -102,12 +106,12 @@ export async function render(ctx) {
   const thisYearHealth = healthRows.filter((r) => r.year_id === year.id);
   const healthNow = healthYears.find((r) => r.year_id === year.id) || {};
   const termCell = (rows, t, k) => { const r = rows.find((x) => x.term_no === t); return k === 'remarks' ? r?.remarks || '—' : n1(r?.[k] ?? null); };
-  const healthTable = (rows) => simpleTable(['Details', 'Term 1', 'Term 2', 'Term 3'], [
-    ['Height (cm)', ...[1, 2, 3].map((t) => termCell(rows, t, 'height_cm'))],
-    ['Weight (kg)', ...[1, 2, 3].map((t) => termCell(rows, t, 'weight_kg'))],
-    ['Remarks', ...[1, 2, 3].map((t) => termCell(rows, t, 'remarks'))]]);
-  const seeNotes = () => healthNotes(ctx, s, notes, years.filter((y) => y.id !== year.id && (healthRows.some((r) => r.year_id === y.id) || healthYears.some((r) => r.year_id === y.id))),
-    healthRows, healthYears, healthTable, reload);
+  const healthTable = (rows) => simpleTable(['Details', 'Term 1', 'Term 2'], [
+    ['Height (cm)', ...TERMS.map((t) => termCell(rows, t, 'height_cm'))],
+    ['Weight (kg)', ...TERMS.map((t) => termCell(rows, t, 'weight_kg'))],
+    ['Remarks', ...TERMS.map((t) => termCell(rows, t, 'remarks'))]]);
+  const recordedYears = years.filter((y) => healthRows.some((r) => r.year_id === y.id) || healthYears.some((r) => r.year_id === y.id) || y.id === year.id);
+  const seeNotes = () => healthNotes(ctx, s, notes, recordedYears, year, healthRows, healthYears, reload);
 
   // Siblings at school link to their profiles.
   const siblingLinks = siblings.length
@@ -126,15 +130,25 @@ export async function render(ctx) {
       h('div', { class: 'spread', style: 'align-items: center' },
         h('div', { class: 'row' }, h('b', {}, c.subject.name), h('span', { class: 'muted small' }, `Teacher: ${c.teacher?.name || 'Not assigned'}`),
           tag(r.pct === null ? 'No marks yet' : `${pct(r.pct)} · ${letterGrade(r.pct)}`, r.pct === null ? '' : 'ok')),
-        h('span', { class: 'row' }, btn('Open gradebook', { small: true, href: classHref(c) }),
+        h('span', { class: 'row' }, admin ? btn('Open gradebook', { small: true, href: classHref(c) }) : null,
           admin || c.teacher_id === ctx.me.id ? btn('Edit skills & feedback', { small: true, icon: 'edit', onclick: () => editSubjectNotes(s, c, n, reload) }) : null)),
       marksTable(r, testHref),
+      admin ? h('div', { class: 'grid2', style: 'align-items: start' },
+        h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, 'Skills & Conduct'), simpleTable(['Particulars', 'Grade'], n.skills || [])), feedback(n))
+        : skillsAndFeedback(n));
+  };
+  // Teachers: skills split into a column of six and a column of three, with Feedback under the three.
+  const feedback = (n) => h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, 'Feedback'),
+    h('dl', { class: 'kv', style: 'grid-template-columns: 1fr' },
+      [['Teacher feedback on student', n.teacher_feedback], ['Student feedback on teacher', n.student_feedback]]
+        .map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v ? longText(v) : '—')))));
+  const skillsAndFeedback = (n) => {
+    const rows = n.skills || [];
+    const cut = rows.length > 3 ? Math.ceil((rows.length * 2) / 3) : rows.length;
+    return h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, 'Skills & Conduct'),
       h('div', { class: 'grid2', style: 'align-items: start' },
-        h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, 'Skills & Conduct'), simpleTable(['Particulars', 'Grade'], n.skills || [])),
-        h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, 'Feedback'),
-          h('dl', { class: 'kv', style: 'grid-template-columns: 1fr' },
-            [['Teacher feedback on student', n.teacher_feedback], ['Student feedback on teacher', n.student_feedback]]
-              .map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v ? longText(v) : '—')))))));
+        simpleTable(['Particulars', 'Grade'], rows.slice(0, cut)),
+        h('div', { class: 'stack' }, rows.length > cut ? simpleTable(['Particulars', 'Grade'], rows.slice(cut)) : null, feedback(n))));
   };
 
   // Co-curricular tabs: extracurricular classes plus activities recorded on the profile.
@@ -158,7 +172,7 @@ export async function render(ctx) {
       h('div', { class: 'spread', style: 'align-items: center' },
         h('div', { class: 'row' }, h('b', {}, t.name), t.cls ? h('span', { class: 'muted small' }, `Teacher: ${t.cls.teacher?.name || 'Not assigned'}`) : null,
           r && r.pct !== null ? tag(`${pct(r.pct)} · ${letterGrade(r.pct)}`, 'ok') : null),
-        h('span', { class: 'row' }, t.cls ? btn('Open gradebook', { small: true, href: classHref(t.cls) }) : null,
+        h('span', { class: 'row' }, t.cls && admin ? btn('Open gradebook', { small: true, href: classHref(t.cls) }) : null,
           editBtn(() => editActivity(t, (v) => saveActivity(t.rec, v))),
           admin && !t.cls ? btn('Remove', { small: true, danger: true, onclick: async () => {
             if (!(await confirmBox(`Remove ${t.name}?`, 'Its competitions, participation and awards are removed from this profile.', 'Remove'))) return;
@@ -182,7 +196,7 @@ export async function render(ctx) {
     d.submitted || d.file_path ? tag('Submitted', 'ok') : tag('Not submitted', 'warn'),
     d.submitted || d.file_path
       ? btn('View', { small: true, onclick: () => (d.file_path ? openDocument(d.file_path).catch((e) => toast(e.message, true)) : toast('No file stored for this document yet.', true)) })
-      : admin ? h('label', { class: 'btn s', style: 'cursor: pointer' }, 'Upload', uploadInput(d)) : h('span', { class: 'muted small' }, 'Not uploaded')];
+      : canEdit ? h('label', { class: 'btn s', style: 'cursor: pointer' }, 'Upload', uploadInput(d)) : h('span', { class: 'muted small' }, 'Not uploaded')];
 
   mount(ctx.main, h('div', { class: 'stack' },
     backLink('Back to Students', ctx.link('SearchStart')),
@@ -195,15 +209,15 @@ export async function render(ctx) {
       stat(ageOn(s.dob), `Age · DOB ${fmtDMY(s.dob)}`),
       stat(pct(attPct), `Attendance · ${totals.present} / ${totals.days} days`),
       stat(overall === null ? '—' : `${pct(overall)} · ${letterGrade(overall)}`, overall === null ? 'Overall · no marks yet' : `Overall to date · ${scored.length} subject${scored.length === 1 ? '' : 's'}`)),
-    h('nav', { class: 'row no-print', 'aria-label': 'Sections' }, SECTIONS.map(([k, l]) => h('a', { href: '#' + k, class: 'tag' }, l))),
+    admin ? h('nav', { class: 'row no-print', 'aria-label': 'Sections' }, SECTIONS.map(([k, l]) => h('a', { href: '#' + k, class: 'tag' }, l))) : null,
 
-    section('personal', 'Personal & Identity', editBtn(() => editPersonal(s, grades, reload)), kv([
+    section('personal', 'Personal & Identity', canEdit ? btn('Edit', { small: true, icon: 'edit', onclick: () => editPersonal(s, grades, reload, !admin) }) : null, kv([
       ['Admission No.', s.admission_no], ['Class', s.grade?.name], ['Roll No.', s.roll_no], ['Repeating class', s.repeating ? 'Yes' : 'No'],
       ['Date of birth', fmtDMY(s.dob)], ['Age', ageOn(s.dob)], ['Residential status', s.residential],
       ['Aadhaar No.', fmtAadhaar(s.aadhaar_no, !admin)], ['APAAR ID', s.apaar_id], ['PEN No.', s.pen],
       ['Gender', s.gender], ['Location', s.location], ['State', s.state]])),
 
-    section('family', 'Family & Contact', editBtn(() => editFamily(ctx, s, guardians, profile, siblings, reload)),
+    section('family', 'Family & Contact', canEdit ? btn('Edit', { small: true, icon: 'edit', onclick: () => editFamily(ctx, s, guardians, profile, siblings, reload) }) : null,
       simpleTable(['Relation', 'Name', 'Occupation', 'Phone', 'Email'], guardians.map((g) => [g.relation, g.name || '—', g.occupation || '—',
         h('span', { class: 'row', style: 'gap: 8px' }, g.phone || '—', g.primary_phone ? tag('★ Primary', 'warn') : null),
         h('span', { class: 'row', style: 'gap: 8px' }, g.email || '—', g.primary_email ? tag('★ Primary', 'warn') : null)])),
@@ -222,7 +236,10 @@ export async function render(ctx) {
       h('thead', {}, h('tr', {}, h('th', {}, 'Month'), MONTH_ORDER.map((m) => h('th', { class: 'num' }, MONTH_NAMES[m])), h('th', { class: 'num' }, 'Total'))),
       h('tbody', {}, [['Working days', 'days'], ['Present', 'present'], ['Absent', 'absent']].map(([label, k]) => h('tr', {}, h('th', { scope: 'row' }, label),
         MONTH_ORDER.map((m) => h('td', { class: 'num' }, byMonth.get(m).days ? byMonth.get(m)[k] : '—')), h('td', { class: 'num' }, h('b', {}, totals[k]))))))),
-    kv([['Attendance remarks', longText(profile.attendance_remarks)], ['PTM attendance (I · II · III · IV)', yesNo(profile.ptm)]])),
+    h('div', { class: 'ptm-strip', role: 'list', 'aria-label': 'Parent–teacher meetings attended' }, h('b', {}, 'PTM attendance'),
+      ['I', 'II', 'III', 'IV'].map((n, i) => h('span', { class: 'ptm ' + (profile.ptm?.[i] ? 'yes' : 'no'), role: 'listitem' },
+        h('span', { 'aria-hidden': 'true' }, profile.ptm?.[i] ? '✓' : '✕'), ` PTM ${n} · ${profile.ptm?.[i] ? 'Attended' : 'Missed'}`))),
+    kv([['Attendance remarks', longText(profile.attendance_remarks)]])),
 
     section('subjects', 'Subjects', h('span', { class: 'row' }, h('span', { class: 'muted small' }, 'Total to date'),
       h('b', {}, overall === null ? '—' : `${pct(overall)} · Grade ${letterGrade(overall)}`)),
@@ -240,6 +257,19 @@ export async function render(ctx) {
       } }) : null],
     simpleTable(['Document', 'Status', 'File'], docs.map(docRow), { empty: 'No documents listed.' }))));
 
+  if (!admin && ctx.aside) {
+    const links = SECTIONS.map(([k, l]) => h('a', { class: 'side-link', href: '#' + k }, h('span', {}, l)));
+    mount(ctx.aside, h('nav', { class: 'side-card side-dark', 'aria-label': 'Sections of this profile' }, h('div', { class: 'side-h' }, 'On this page'), links));
+    const mark = (k) => links.forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + k));
+    const seen = new Map();
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null));
+      const top = [...seen].filter(([, v]) => v !== null).sort((a, b) => a[1] - b[1])[0];
+      if (top) mark(top[0]);
+    }, { rootMargin: '-10% 0px -55% 0px' });
+    SECTIONS.forEach(([k]) => { const el = document.getElementById(k); if (el) io.observe(el); });
+    mark(SECTIONS[0][0]);
+  }
   if (academic.length) drawSubject(academic[0].id);
   drawActivity(activityTabs[0]?.key);
   if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
@@ -253,10 +283,10 @@ function editFields(title, defs, onSave) {
   });
 }
 
-function editPersonal(s, grades, reload) {
+function editPersonal(s, grades, reload, lockClass = false) {
   const f = {
     full_name: input({ value: s.full_name }), display_name: input({ value: s.display_name || '' }),
-    admission_no: input({ value: s.admission_no || '' }), grade_id: select(grades.map((g) => [g.id, g.name]), s.grade_id),
+    admission_no: input({ value: s.admission_no || '' }), grade_id: select(grades.map((g) => [g.id, g.name]), s.grade_id, { disabled: lockClass, title: lockClass ? 'Only the school office moves a student to another class.' : undefined }),
     roll_no: input({ type: 'number', value: s.roll_no ?? '' }), residential: select(['Hostler', 'Day scholar'], s.residential || 'Day scholar'),
     dob: input({ type: 'date', value: s.dob || '' }), gender: select(['', 'Female', 'Male', 'Other'], s.gender || ''),
     aadhaar_no: input({ value: fmtAadhaar(s.aadhaar_no), maxlength: 14, inputmode: 'numeric', placeholder: '12-digit number' }), apaar_id: input({ value: s.apaar_id || '' }),
@@ -319,7 +349,7 @@ async function editFamily(ctx, s, guardians, profile, siblings, reload) {
 }
 
 function editHealth(s, year, rows, now, reload) {
-  const terms = [1, 2, 3].map((t) => {
+  const terms = TERMS.map((t) => {
     const r = rows.find((x) => x.term_no === t) || {};
     return { t, h: input({ type: 'number', step: 'any', value: r.height_cm ?? '' }), w: input({ type: 'number', step: 'any', value: r.weight_kg ?? '' }), r: input({ value: r.remarks || '' }) };
   });
@@ -339,7 +369,7 @@ function editHealth(s, year, rows, now, reload) {
 }
 
 // Ongoing health notes (any staff member can add) and earlier years' health records.
-function healthNotes(ctx, s, notes, pastYears, healthRows, healthYears, healthTable, reload) {
+function healthNotes(ctx, s, notes, recordedYears, year, healthRows, healthYears, reload) {
   const note = textarea({ rows: 3, placeholder: 'e.g. Fever in the morning; sent to the sick room and parents informed.' });
   const date = input({ type: 'date', value: new Date().toISOString().slice(0, 10) });
   const canDelete = (n) => ctx.isAdmin || n.author_id === ctx.me.id;
@@ -350,14 +380,20 @@ function healthNotes(ctx, s, notes, pastYears, healthRows, healthYears, healthTa
       must(await db.from('health_notes').delete().eq('id', n.id)); document.querySelector('dialog.modal')?.close(); toast('Note deleted'); reload();
     } }) : null)))
     : h('p', { class: 'muted small', style: 'margin: 0' }, 'No health notes yet.');
-  const past = pastYears.length ? pastYears.map((y) => {
+  // Height and weight for every recorded year, term by term (newest year first).
+  const cell = (y, t, k) => { const r = healthRows.find((x) => x.year_id === y.id && x.term_no === t); return r?.[k] == null ? '—' : n1(Number(r[k])); };
+  const growth = simpleTable(['Year', 'Term 1 height (cm)', 'Term 1 weight (kg)', 'Term 2 height (cm)', 'Term 2 weight (kg)'],
+    recordedYears.map((y) => [y.id === year.id ? `${y.name} (this year)` : y.name, cell(y, 1, 'height_cm'), cell(y, 1, 'weight_kg'), cell(y, 2, 'height_cm'), cell(y, 2, 'weight_kg')]),
+    { num: true, empty: 'No heights or weights recorded yet.' });
+  const earlier = recordedYears.filter((y) => y.id !== year.id);
+  const past = earlier.length ? earlier.map((y) => {
     const hy = healthYears.find((r) => r.year_id === y.id) || {};
-    return h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, y.name), healthTable(healthRows.filter((r) => r.year_id === y.id)),
-      kv([['Eyesight', hy.eyesight], ['Other health issues', longText(hy.health_issues)]]));
+    return h('div', { class: 'stack', style: 'gap: 6px' }, h('b', {}, y.name), kv([['Eyesight', hy.eyesight], ['Other health issues', longText(hy.health_issues)]]));
   }) : h('p', { class: 'muted small', style: 'margin: 0' }, 'No records from earlier years.');
   modal(`Health notes · ${studentName(s)}`, h('div', { class: 'scroll stack' },
     h('div', { class: 'grid2' }, field('Date', date), h('div')), field('New note', note),
     h('b', {}, 'Ongoing notes'), list,
+    h('b', {}, 'Height & weight by term'), growth,
     h('b', {}, 'Earlier years'), past), {
     submit: 'Add Note',
     onSubmit: async () => {
