@@ -67,10 +67,11 @@ Detail pages get breadcrumbs (`›` separators, mauve links) and a "Back to {par
 
 Teacher pages are built with `<body class="teacher">` and use their own layout and finish, defined at the end of `assets/ledger.css`:
 
-- **Sidebar** (`.tside`, 248px, fixed, ink): wordmark, the teacher's avatar, name and role, the main nav as icon rows (the current page is a white pill with a saffron-deep icon), and My Account · Log out at the bottom. On screens 900px and narrower it slides in from the **Menu** button.
-- **Canvas**: `--t-bg` `#F4F1F5` behind white cards with an 18px radius, a faint border and a soft shadow (`--t-card-shadow`). The search box and avatar sit at the top right of the canvas.
+- **Sidebar** (`.tside`, 248px, fixed, ink): wordmark, the teacher's avatar, name and role, the main nav as icon rows (the current page is a white pill with a saffron-deep icon), and My Account (with the teacher's avatar) · Log out at the bottom. On screens 900px and narrower it slides in from a **Menu** button in a slim top bar; wider screens have no top bar.
+- **Canvas**: `--t-bg` `#F4F1F5` behind white cards with an 18px radius, a faint border and a soft shadow (`--t-card-shadow`).
 - **Dashboard**: a class-at-a-glance card with a class picker, three progress rings (class average out of the total weight, students passed, marks entered) and the latest tests; a "Today's classes" list from the published timetable (or the next school day's); class cards with tests, average, passed and a marks-entered bar; then the weekly timetable.
-- **Gradebook**: stat cards with icon tiles (`.kpi`), a "Search for students" box that filters rows, tinted initials avatars (`.av`), no zebra stripes, and a **Grade distribution** bar that counts students in each band of the school's grading scale (from `grading_scale.meaning`, e.g. "90–100%"), plus "Below" the lowest band.
+- **Class pages**: the class column lists each class as its grade (small caps) over its subject, with "★ Class teacher" for the teacher's homeroom grade. Page titles line up with the buttons beside them. The class tabs read **View Gradebook** and **Take Attendance** (class teacher) or **View Attendance** (subject teacher).
+- **Gradebook**: the class stats are a short list with blue, teal, rose and amber edges under the class column, after a divider. The table has roll numbers and tinted initials avatars (`.av`), no zebra stripes, and the student column plus **Total** and **Adjusted** (short headings; the full meaning is in each heading's tooltip) stay in place while the tests scroll; on phones only the student column does. Below it, a **Grade distribution** bar counts students in each band of the school's grading scale (from `grading_scale.meaning`, e.g. "90–100%"), plus "Below" the lowest band.
 
 ## 3. Colour
 

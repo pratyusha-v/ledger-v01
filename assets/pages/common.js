@@ -44,8 +44,9 @@ export async function teacherSidebar(ctx, { classId, gradeId, browse = false } =
   const homeroomIds = new Set(homeroom.map((g) => g.id));
   mount(ctx.aside,
     h('div', { class: 'side-h' }, 'My Classes'),
-    own.length ? own.map((c) => h('a', { class: 'side-link', href: ctx.link('Main', { class: c.id }), 'aria-current': c.id === classId ? 'true' : undefined },
-      h('span', {}, className(c)), h('small', {}, homeroomIds.has(c.grade_id) ? '★ Class teacher' : 'Subject teacher')))
+    own.length ? own.map((c) => h('a', { class: 'side-link side-class', href: ctx.link('Main', { class: c.id }), 'aria-current': c.id === classId ? 'true' : undefined },
+      h('small', { class: 'side-grade' }, c.grade.name), h('span', {}, c.subject.name),
+      homeroomIds.has(c.grade_id) ? h('small', { class: 'side-star' }, h('span', { 'aria-hidden': 'true' }, '★ '), 'Class teacher') : null))
       : h('p', { class: 'muted small', style: 'padding: 0 10px' }, 'No classes assigned yet.'));
 }
 
@@ -81,7 +82,10 @@ export function classSidebar(ctx, opts) {
 
 // Gradebook / Attendance tabs for a class page.
 export function classTabs(ctx, cls, active) {
-  const items = [['gradebook', 'Gradebook'], ['attendance', 'Attendance']];
+  // Teachers see what each tab lets them do: only the grade's class teacher takes attendance.
+  const homeroom = cls.grade?.class_teacher_id === ctx.me.id;
+  const items = ctx.isAdmin ? [['gradebook', 'Gradebook'], ['attendance', 'Attendance']]
+    : [['gradebook', 'View Gradebook'], ['attendance', homeroom ? 'Take Attendance' : 'View Attendance']];
   return h('nav', { class: 'tabs', 'aria-label': 'Class sections' }, items.map(([key, label]) => {
     const href = key === 'gradebook'
       ? ctx.link(ctx.isAdmin || cls.teacher_id === ctx.me.id ? 'Main' : 'AllClasses', { class: cls.id })

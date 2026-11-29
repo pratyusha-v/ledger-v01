@@ -2,7 +2,7 @@
 // Editable for the class's teacher and for admins; read-only for everyone else.
 import {
   db, must, h, mount, param, go, redirect, getClass, getCurrentYear, getClasses, getRoster, getSettings, getGrades,
-  className, gradebook, n1, pct, fmtDate, stat, btn, pageHead, emptyState, studentName, select, input, checkbox, modal, toast, icon, initials,
+  className, gradebook, n1, pct, fmtDate, stat, btn, pageHead, emptyState, studentName, select, input, checkbox, modal, toast, initials,
 } from '../lib.js';
 import { classSidebar, classTabs, searchBack } from './common.js';
 
@@ -15,11 +15,10 @@ async function pickClassId(ctx) {
   return (own || (ctx.isAdmin ? classes[0] : null))?.id || null;
 }
 
-// Teacher view extras: tinted initials, stat cards with icons, a student search,
-// and how the class spreads across the school's grading scale.
+// Teacher view extras: tinted initials and how the class spreads across the
+// school's grading scale.
 const tint = (text) => 'g' + ([...String(text)].reduce((a, c) => a + c.charCodeAt(0), 0) % 7);
 export const avatar = (name) => h('span', { class: 'av ' + tint(name), 'aria-hidden': 'true' }, initials(name));
-const kpi = (iconName, tone, value, label) => h('div', { class: 'kpi' }, h('span', { class: 'ic-tile ' + tone }, icon(iconName, 20)), h('div', {}, h('b', {}, value), h('span', {}, label)));
 
 // Bands from School Settings' grading scale ("90–100%" and so on); anyone under the
 // lowest band is below it. Students with no marks yet aren't counted.
@@ -39,6 +38,22 @@ function distribution(gb, scale) {
     }, h('b', {}, `${g.label} · ${g.n}`), `${g.range} · ${Math.round((g.n / scored.length) * 100)}%`))));
 }
 
+// The class stats as a condensed list, for the teacher's class column.
+export async function classStatsList(cls) {
+  const [roster, evals, settings] = await Promise.all([
+    getRoster(cls.id), db.from('evaluations').select('*').eq('class_id', cls.id).then(must), getSettings()]);
+  const marks = evals.length ? must(await db.from('marks').select('*').in('evaluation_id', evals.map((e) => e.id))) : [];
+  const gb = gradebook(evals, roster, marks, settings);
+  const row = (tone, label, value, note) => h('li', { class: tone }, h('span', {}, label, note ? h('small', {}, note) : null), h('b', {}, value));
+  return h('section', { class: 'side-stats', 'aria-label': 'Class stats' },
+    h('div', { class: 'side-h' }, 'Class stats'),
+    h('ul', {},
+      row('blue', 'Class average', n1(gb.avg), `adjusted, of ${n1(gb.totalWeight || 100)}`),
+      row('teal', 'Highest', gb.hi ? n1(gb.hi.adjusted) : '—', gb.hi ? studentName(gb.hi.student) : null),
+      row('rose', 'Lowest', gb.lo ? n1(gb.lo.adjusted) : '—', gb.lo ? studentName(gb.lo.student) : null),
+      row('amber', 'Pass rate', gb.scoredCount ? pct((gb.passed / gb.scoredCount) * 100) : '—', `${gb.passed} of ${gb.scoredCount} · pass mark ${gb.passMark}`)));
+}
+
 // The gradebook table on its own, reused by the All Classes search page.
 export async function gradebookSection(ctx, cls, { compact = false } = {}) {
   const teacher = !ctx.isAdmin;
@@ -53,11 +68,9 @@ export async function gradebookSection(ctx, cls, { compact = false } = {}) {
   const editable = (ctx.isAdmin || cls.teacher_id === ctx.me.id) && !cls.year?.closed;
   const testHref = (e) => ctx.link('TestDetail', { test: e.id });
 
-  const stats = teacher ? h('section', { class: 'kpis', 'aria-label': 'Class stats' },
-    kpi('chart', 'blue', n1(gb.avg), `Class average · adjusted marks (out of ${gb.totalWeight || 100})`),
-    kpi('up', 'teal', gb.hi ? n1(gb.hi.adjusted) : '—', `Highest${gb.hi ? ' · ' + studentName(gb.hi.student) : ''}`),
-    kpi('down', 'rose', gb.lo ? n1(gb.lo.adjusted) : '—', `Lowest${gb.lo ? ' · ' + studentName(gb.lo.student) : ''}`),
-    kpi('check', '', gb.scoredCount ? pct((gb.passed / gb.scoredCount) * 100) : '—', `Pass percentage · ${gb.passed} of ${gb.scoredCount} passed (pass mark ${gb.passMark})`))
+  // Teachers see the class stats as a short list under the class column (see render);
+  // admins keep the stat boxes above the table.
+  const stats = teacher ? null
   : h('section', { class: 'stats', 'aria-label': 'Class stats' },
     stat(n1(gb.avg), `Class average · adjusted marks (out of ${gb.totalWeight || 100})`),
     stat(gb.hi ? n1(gb.hi.adjusted) : '—', `Highest${gb.hi ? ' · ' + studentName(gb.hi.student) : ''}`),
@@ -69,44 +82,36 @@ export async function gradebookSection(ctx, cls, { compact = false } = {}) {
   }
 
   const head = h('tr', {},
-    h('th', { class: 'name', scope: 'col', style: 'text-align: left' }, 'Student'),
+    h('th', { class: 'name', scope: 'col', style: 'text-align: left' }, teacher ? h('span', { class: 'who-cell' }, h('span', { class: 'roll' }, 'Roll'), 'Student') : 'Student'),
     evals.map((e) => h('th', { class: 'ev', scope: 'col' },
       h('div', {}, h('a', { class: 'evl', href: testHref(e) }, e.name)),
       h('div', { class: 'dt' }, fmtDate(e.held_on)),
       h('div', { class: 'sub' }, `Max ${n1(Number(e.max_marks))} · Wt. ${n1(Number(e.weight))}%`))),
     h('th', { class: 'gap', 'aria-hidden': 'true' }),
-    h('th', { class: 'sum first', scope: 'col' }, h('div', {}, 'Total Marks Acquired'), h('div', { class: 'sub' }, `Out of ${n1(gb.totalMax)}`), h('div', { class: 'sub' }, 'Raw %')),
-    h('th', { class: 'sum', scope: 'col', title: 'Each evaluation is scaled to its weightage: (marks ÷ max marks) × weight, summed across all evaluations.' },
-      h('div', {}, 'Adjusted Marks (Weighted)'), h('div', { class: 'sub' }, `Out of ${n1(gb.totalWeight)}`), h('div', { class: 'sub' }, `Sum of weights = ${n1(gb.totalWeight)}%`)));
+    teacher
+      // Short headings for teachers; the full meaning is in each heading's tooltip.
+      ? [h('th', { class: 'sum first', scope: 'col', title: `Total marks acquired, out of ${n1(gb.totalMax)}, with the raw percentage` },
+        h('div', {}, 'Total'), h('div', { class: 'sub' }, `of ${n1(gb.totalMax)} · raw %`)),
+      h('th', { class: 'sum adj', scope: 'col', title: `Adjusted marks: each evaluation is scaled to its weightage, (marks ÷ max marks) × weight, summed across all evaluations. Sum of weights = ${n1(gb.totalWeight)}%.` },
+        h('div', {}, 'Adjusted'), h('div', { class: 'sub' }, `of ${n1(gb.totalWeight)} · weighted`))]
+      : [h('th', { class: 'sum first', scope: 'col' }, h('div', {}, 'Total Marks Acquired'), h('div', { class: 'sub' }, `Out of ${n1(gb.totalMax)}`), h('div', { class: 'sub' }, 'Raw %')),
+      h('th', { class: 'sum', scope: 'col', title: 'Each evaluation is scaled to its weightage: (marks ÷ max marks) × weight, summed across all evaluations.' },
+        h('div', {}, 'Adjusted Marks (Weighted)'), h('div', { class: 'sub' }, `Out of ${n1(gb.totalWeight)}`), h('div', { class: 'sub' }, `Sum of weights = ${n1(gb.totalWeight)}%`))]);
 
   const nameLink = (s) => h('a', { class: 'nm', href: ctx.link('Student', { id: s.id }) }, studentName(s));
   const body = gb.rows.map((r) => h('tr', { 'data-name': `${studentName(r.student)} ${r.student.full_name || ''}`.toLowerCase() },
-    h('th', { class: 'name', scope: 'row' }, teacher ? h('span', { class: 'who-cell' }, avatar(studentName(r.student)), nameLink(r.student)) : nameLink(r.student)),
+    h('th', { class: 'name', scope: 'row' }, teacher ? h('span', { class: 'who-cell' }, h('span', { class: 'roll' }, r.student.roll_no ?? '—'), avatar(studentName(r.student)), nameLink(r.student)) : nameLink(r.student)),
     r.cells.map((c) => h('td', {}, c.state === 'absent' ? h('span', { class: 'ab' }, 'Ab') : c.state === 'mark' ? n1(c.value) : h('span', { class: 'muted' }, '–'))),
     h('td', { class: 'gap' }),
     h('td', { class: 'sum first' }, h('span', { class: 'big' }, n1(r.raw)), h('span', { class: 'pct' }, pct(r.rawPct))),
-    h('td', { class: 'sum' }, h('span', { class: 'big' }, n1(r.adjusted)))));
+    h('td', { class: teacher ? 'sum adj' : 'sum' }, h('span', { class: 'big' }, n1(r.adjusted)))));
 
   const legend = h('div', { class: 'row small muted' }, h('span', { class: 'ab' }, 'Ab'), ' = Absent · – = not entered', evals.length ? ' · Click a test name to see its details' + (editable ? ' and enter marks' : '') : '');
-  // Teachers can narrow the table to one student by name.
-  let tools = legend;
-  if (teacher && evals.length) {
-    const none = h('p', { class: 'muted small', style: 'margin: 0', hidden: true, role: 'status' });
-    const box = h('input', { class: 'in', type: 'search', placeholder: 'Search for students', 'aria-label': 'Search for students in this class' });
-    box.addEventListener('input', () => {
-      const q = box.value.trim().toLowerCase();
-      let shown = 0;
-      body.forEach((tr) => { const hit = !q || tr.dataset.name.includes(q); tr.hidden = !hit; if (hit) shown++; });
-      none.hidden = shown > 0;
-      none.textContent = `No students match “${box.value.trim()}”.`;
-    });
-    tools = h('div', { class: 'stack', style: 'gap: 8px' }, h('div', { class: 'gb-tools' }, h('label', { class: 'isearch' }, icon('search', 16), box), legend), none);
-  }
   return h('div', { class: 'stack' },
     compact ? null : stats,
-    tools,
+    legend,
     evals.length
-      ? [h('div', { style: 'overflow-x: auto' }, h('table', { class: 'tbl' }, h('thead', {}, head), h('tbody', {}, body))), teacher && !compact ? distribution(gb, scale) : null]
+      ? [h('div', { style: 'overflow-x: auto' }, h('table', { class: teacher ? 'tbl frozen' : 'tbl' }, h('thead', {}, head), h('tbody', {}, body))), teacher && !compact ? distribution(gb, scale) : null]
       : emptyState('No tests yet', editable ? 'Add the first test to start the gradebook.' : 'Tests appear here once the class teacher adds them.',
         editable ? btn('Add Test', { primary: true, icon: 'plus', href: ctx.link(addTestPage(cls), { class: cls.id }) }) : null));
 }
@@ -175,6 +180,7 @@ export async function render(ctx) {
   const editable = (ctx.isAdmin || own) && !cls.year?.closed;
   const browse = !ctx.isAdmin && !own;
   await classSidebar(ctx, { classId: id, browse });
+  if (!ctx.isAdmin && ctx.aside?.isConnected) ctx.aside.append(h('div', { class: 'side-sep' }), await classStatsList(cls));
 
   const [roster, evalCount] = await Promise.all([getRoster(id), db.from('evaluations').select('id', { count: 'exact', head: true }).eq('class_id', id)]);
   const actions = [];

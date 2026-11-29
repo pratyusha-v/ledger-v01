@@ -44,9 +44,9 @@ a{color:#2E2430}a:hover{color:#2E2430}
 
   <!-- Shared sidebar and top bar for every teacher page. tools/build.py puts this in
      place of each wireframe's own header and nav; assets/nav.js marks the current
-     section, fills the breadcrumbs and runs the search; assets/app.js fills in the
-     signed-in teacher's name. The sidebar stays fixed on the left; on phones it
-     opens from the Menu button. -->
+     section and fills the breadcrumbs; assets/app.js fills in the signed-in
+     teacher's name and initial. The sidebar stays fixed on the left; on phones a
+     slim top bar holds the Menu button that opens it. -->
   <a class="skip" href="#main">Skip to content</a>
   <div class="tside" id="primary-nav">
     <a class="site-brand" href="Dashboard.html" aria-label="Ledger home">
@@ -64,7 +64,7 @@ a{color:#2E2430}a:hover{color:#2E2430}
       <a data-section="students" href="SearchStart.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3.1 2.5 3.5 5.2"/></svg>Students</a>
     </nav>
     <div class="tside-foot">
-      <a href="MyAccount.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>My Account</a>
+      <a href="MyAccount.html"><span class="tside-av sm" aria-hidden="true">T</span>My Account</a>
       <a href="Login.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log out</a>
     </div>
   </div>
@@ -77,14 +77,6 @@ a{color:#2E2430}a:hover{color:#2E2430}
       <img class="brand-logo" src="assets/logo.svg" alt="" width="32" height="32">
       <span class="site-word"><span>Ledger</span></span>
     </a>
-    <div class="gsearch" role="search">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="gsearch" type="search" placeholder="Search students and classes" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="gsearch-list" aria-autocomplete="list" aria-label="Search students and classes">
-      <div id="gsearch-list" class="gsearch-list" role="listbox" aria-label="Search results" hidden></div>
-    </div>
-    <div class="site-right">
-      <div class="nv"><button aria-label="Profile menu" aria-haspopup="true" class="site-avatar">T</button><div class="dd" role="menu" style="left: auto; right: 0; top: 44px"><div class="who"><b>Teacher</b>Teacher</div><a href="MyAccount.html">My Account</a><a href="Login.html">Log out</a></div></div>
-    </div>
   </header>
   </div>
   <nav aria-label="Section" class="site-sub" hidden></nav>

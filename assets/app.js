@@ -33,8 +33,7 @@ function fillHeader(me) {
   const who = document.querySelector('header .dd .who');
   if (who) mount(who, h('b', {}, me.name), role);
   // Teacher sidebar: avatar, name and role at the top.
-  const av = document.querySelector('.tside-av');
-  if (av) av.textContent = initials(me.name);
+  document.querySelectorAll('.tside-av').forEach((av) => { av.textContent = initials(me.name); });
   const side = document.querySelector('.tside-who');
   if (side) mount(side, h('b', {}, me.name), h('small', {}, role));
   document.querySelectorAll('a[href="Login.html"]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); signOut(); }));
