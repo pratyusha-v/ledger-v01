@@ -384,7 +384,7 @@ async function admin(ctx) {
   });
 
   mount(ctx.main, h('div', { class: 'stack' },
-    pageHead(`${greeting()}, ${ctx.me.name}`, `${DAY_NAMES[new Date().getDay()]}, ${fmtDate(today)} · Academic Year ${year.name}`),
+    pageHead(`${greeting()}, ${ctx.me.name}`),
     h('div', { class: 'cols' }, h('div', { class: 'stack' }, attendanceCard, absenceCard), timetableCard),
     h('div', { class: 'cols' }, admissionsCard, transfersCard)));
 }

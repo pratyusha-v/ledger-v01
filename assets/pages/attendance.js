@@ -52,8 +52,8 @@ export async function render(ctx) {
   const ytd = new Map(ids.map((id) => [id, { total: 0, present: 0 }]));
   ytdRows.forEach((r) => { const t = ytd.get(r.student_id); t.total++; if (r.status !== 'A') t.present++; });
   const ytdText = (id) => { const t = ytd.get(id); return t.total ? pct((t.present / t.total) * 100) : '—'; };
-  // Teachers see the statuses written out; admins keep the compact P / A / L picker.
-  const words = !ctx.isAdmin;
+  // Statuses are written out in full (the monthly records grid keeps P / A / L).
+  const words = true;
   const STATUS = { P: 'Present', A: 'Absent', L: 'Late' };
 
   const parts = [searchBack(ctx), header].filter(Boolean);
@@ -156,5 +156,5 @@ export async function render(ctx) {
   mount(ctx.main, h('div', { class: 'stack' }, parts));
   drawCounts();
   // Teachers taking attendance get a warning before leaving without saving.
-  const guard = canEdit && !ctx.isAdmin ? guardUnsaved(ctx.main) : null;
+  const guard = canEdit ? guardUnsaved(ctx.main) : null;
 }

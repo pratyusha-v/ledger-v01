@@ -31,44 +31,49 @@ a{color:#2E2430}a:hover{color:#2E2430}
 </style>
 <link rel="stylesheet" href="assets/ledger.css">
 </head>
-<body>
+<body class="app admin">
 <div style="width: 100%;min-height: 100vh;box-sizing: border-box;display: flex;flex-direction: column;background: #FAF7F4;font-family: 'Lato', system-ui, sans-serif;color: #2E2430">
 
-  <!-- Shared header and navigation for every admin page. tools/build.py puts this in
-     place of each wireframe's own header and nav; assets/nav.js marks the current
-     section, fills the section links and breadcrumbs, and runs the search. The header
-     and main nav stay pinned to the top while the page scrolls. -->
+  <!-- Shared sidebar and top bar for every admin page, the same shell as the teacher's
+     (tools/teacher-header.html). tools/build.py puts this in place of each wireframe's
+     own header and nav; assets/nav.js marks the current section, lists that section's
+     pages under it in the sidebar, and fills the breadcrumbs; assets/app.js fills in the
+     signed-in admin's initial. On phones a slim top bar holds the Menu button. -->
   <a class="skip" href="#main">Skip to content</a>
-  <div class="site-top">
-  <header class="site-head">
+  <div class="tside" id="primary-nav">
     <a class="site-brand" href="AdminDashboard.html" aria-label="Ledger admin home">
       <img class="brand-logo" src="assets/logo.svg" alt="" width="36" height="36">
       <span class="site-word"><span>Ledger</span><span class="brand-sub">sai seva sangh</span></span>
       <span class="site-badge">Admin</span>
     </a>
-    <div class="gsearch" role="search">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="gsearch" type="search" placeholder="Search students, staff, classes" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="gsearch-list" aria-autocomplete="list" aria-label="Search students, staff and classes">
-      <div id="gsearch-list" class="gsearch-list" role="listbox" aria-label="Search results" hidden></div>
+    <nav aria-label="Primary" class="site-nav">
+      <a data-section="dashboard" href="AdminDashboard.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>Dashboard</a>
+      <a data-section="admissions" href="AdminAdmissions.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5M19 8v6M16 11h6"/></svg>Admissions</a>
+      <a data-section="students" href="AdminSearchStart.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.3-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3.1 2.5 3.5 5.2"/></svg>Students</a>
+      <a data-section="classes" href="AdminAllClassesStart.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg>Classes &amp; Grades</a>
+      <a data-section="timetable" href="AdminTimetable.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Timetable</a>
+      <a data-section="staff" href="AdminStaff.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>Staff</a>
+      <a data-section="archive" href="AdminPastYears.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg>Archive</a>
+    </nav>
+    <nav aria-label="Section" class="site-sub" hidden></nav>
+    <div class="tside-foot">
+      <a href="AdminSettings.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>School Settings</a>
+      <a href="AdminMyAccount.html"><span class="tside-av sm" aria-hidden="true">A</span>My Account</a>
+      <a href="Login.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log out</a>
     </div>
-    <div class="site-right">
-      <button type="button" class="site-menu" aria-expanded="false" aria-controls="primary-nav">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu
-      </button>
-      <div class="nv"><button aria-label="Profile menu" aria-haspopup="true" class="site-avatar">A</button><div class="dd" role="menu" style="left: auto; right: 0; top: 44px"><div class="who"><b>Admin</b>School admin</div><a href="AdminSettings.html">School Settings</a><a href="AdminMyAccount.html">My Account</a><a href="Login.html">Log out</a></div></div>
-    </div>
-  </header>
-  <nav aria-label="Primary" id="primary-nav" class="site-nav">
-    <a data-section="dashboard" href="AdminDashboard.html">Dashboard</a>
-    <a data-section="admissions" href="AdminAdmissions.html">Admissions</a>
-    <a data-section="students" href="AdminSearchStart.html">Students</a>
-    <a data-section="classes" href="AdminAllClassesStart.html">Classes &amp; Grades</a>
-    <a data-section="timetable" href="AdminTimetable.html">Timetable</a>
-    <a data-section="staff" href="AdminStaff.html">Staff</a>
-    <a data-section="archive" href="AdminPastYears.html">Archive</a>
-  </nav>
   </div>
-  <nav aria-label="Section" class="site-sub" hidden></nav>
+  <div class="site-top">
+  <header class="site-head">
+    <button type="button" class="site-menu" aria-expanded="false" aria-controls="primary-nav">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu
+    </button>
+    <a class="site-brand tbar-brand" href="AdminDashboard.html" aria-label="Ledger admin home">
+      <img class="brand-logo" src="assets/logo.svg" alt="" width="32" height="32">
+      <span class="site-word"><span>Ledger</span></span>
+      <span class="site-badge">Admin</span>
+    </a>
+  </header>
+  </div>
 
   <main id="main" style="flex: 1;min-height: 0;padding: 32px 40px;box-sizing: border-box;display: flex;flex-direction: column;gap: 22px"><div class="app-loading" role="status">Loading…</div></main>
 </div>

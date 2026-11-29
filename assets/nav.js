@@ -87,9 +87,14 @@ export function setParents(list, key) {
 
 function markNav() {
   document.querySelectorAll('.site-nav a[aria-current]').forEach((a) => a.removeAttribute('aria-current'));
+  // Pages linked from the sidebar's foot (School Settings, My Account) light up there.
+  document.querySelectorAll('.tside-foot a').forEach((a) => a.toggleAttribute('aria-current', linkPage(a.getAttribute('href')).replace(/\.html$/, '') === page));
   if (navLink) navLink.setAttribute('aria-current', isLanding ? 'page' : 'true');
   const sub = document.querySelector('.site-sub');
-  if (!sub || !section?.links) return;
+  if (!sub) return;
+  // In the sidebar, a section's own pages are listed right under it.
+  if (navLink && document.querySelector('.tside')?.contains(sub)) navLink.after(sub);
+  if (!section?.links) { sub.hidden = true; return; }
   mount(sub, section.links.map(([t, label]) => h('a', { href: t.includes('?') ? `${linkPage(t)}.html?${t.split('?')[1]}` : `${t}.html`, 'aria-current': matches(t) ? 'page' : null }, label)));
   sub.setAttribute('aria-label', `${sectionLabel} pages`);
   sub.hidden = false;
@@ -116,8 +121,8 @@ function decorate() {
   if (section && !isLanding) trail.push([sectionLabel, `${landing}.html`]);
   if (!section && OTHER[page]) trail.push(['Dashboard', `${HOME}.html`]);
   parents.forEach((p) => trail.push(p));
-  // Teacher attendance and test-form pages keep only the back link, no breadcrumb trail.
-  const noTrail = !admin && ['Attendance', 'AttendanceView', 'AddTest', 'AddExtraTest', 'Marks'].includes(page);
+  // Attendance and test-form pages keep only the back link, no breadcrumb trail.
+  const noTrail = ['Attendance', 'AttendanceView', 'AddTest', 'AddExtraTest', 'Marks'].includes(page.replace(/^Admin/, ''));
   const crumbs = trail.length && !noTrail ? h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('ol', {},
     trail.map(([label, href]) => h('li', {}, h('a', { href }, label))),
     h('li', {}, h('span', { 'aria-current': 'page' }, tab ? tab[1] : CRUMB[page] || named)))) : null;

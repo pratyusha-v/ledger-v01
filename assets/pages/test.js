@@ -32,8 +32,8 @@ export function statsCard(s, max, count) {
 export async function render(ctx) {
   const id = Number(param('test'));
   const test = id ? must(await db.from('evaluations').select('*').eq('id', id).maybeSingle()) : null;
-  // Teachers see test pages full width, without the class column.
-  const sidebar = (opts) => (ctx.isAdmin ? classSidebar(ctx, opts) : ctx.aside?.remove());
+  // Test pages are full width, without the class column.
+  const sidebar = () => ctx.aside?.remove();
   if (!test) { await sidebar({}); mount(ctx.main, emptyState('Test not found', 'Open a test from a class gradebook.', btn('My Classes', { href: ctx.link('Main') }))); return; }
   const cls = await getClass(test.class_id);
   // A test in someone else's class sits under All Classes for a teacher.

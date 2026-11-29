@@ -253,9 +253,11 @@ def build_page(src):
         assert n == 1, f"no header/nav to replace in {src.name}"
         body = re.sub(r"<main\b(?![^>]*\bid=)", '<main id="main"', body, count=1)
     assert "{{" not in body, f"unrendered template hole in {src.name}"
-    # Teacher pages get the sidebar layout and visual style (body.teacher in ledger.css).
-    teacher = src.name not in KEEP_MAIN and not src.name.startswith("Admin")
-    out = PAGE.format(title=title, css=map_stylesheet(css).strip(), body=body, body_class=' class="teacher"' if teacher else "",
+    # Every signed-in page, teacher or admin, gets the sidebar layout and visual style
+    # (body.app in ledger.css); the role class is there for anything role-specific.
+    app = src.name not in KEEP_MAIN
+    role = "admin" if src.name.startswith("Admin") else "teacher"
+    out = PAGE.format(title=title, css=map_stylesheet(css).strip(), body=body, body_class=f' class="app {role}"' if app else "",
                       script=APP_SCRIPT if src.name.startswith("Admin") else APP_SCRIPT + "\n" + USEBERRY)
     (OUT / src.name.replace(".dc.html", ".html")).write_text(out)
 

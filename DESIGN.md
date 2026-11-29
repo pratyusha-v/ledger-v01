@@ -45,15 +45,14 @@ The pass mark and how an absence counts come from `school_settings`. The pass ma
 
 There are two roles (`staff.role in ('teacher', 'admin')`), and they share one set of pages. Admin pages are prefixed `Admin`. A teacher who opens an admin page is sent to its teacher version, or to the Dashboard if there isn't one; an admin who opens a teacher page is sent to its admin version.
 
-**Header** (`tools/*-header.html`): the logo, the wordmark "Ledger" with "sai seva sangh" in 11px lowercase beneath it, an **Admin** badge on admin pages, a pill-shaped search box, and the profile avatar. The header and the main nav stay pinned to the top while the page scrolls.
+**Sidebar** (`tools/*-header.html`): both roles share one shell, a fixed dark sidebar with the logo and the wordmark "Ledger" (with "sai seva sangh" in 11px lowercase beneath it), an **Admin** badge on admin pages, the main nav as icon rows, and at the foot My Account (with the avatar) and Log out; admins also get School Settings there. On phones a slim top bar holds the Menu button. There is no header search.
 
 | | Teacher | Admin |
 |---|---|---|
 | Main nav | Dashboard · My Classes · All Subjects · Students | Dashboard · Admissions · Students · Classes & Grades · Timetable · Staff · Archive |
-| Search placeholder | "Search students and classes" | "Search students, staff, classes" |
-| Profile menu | My Account · Log out | School Settings · My Account · Log out |
+| Sidebar foot | My Account · Log out | School Settings · My Account · Log out |
 
-Section tabs under the main nav (`nav.js`, admin only):
+A section's own pages are listed under it in the sidebar (`nav.js`, admin sections):
 
 - **Admissions**: Applications · New Application · Transfers · Withdrawals · Enrollment Overview
 - **Classes & Grades**: Classes · Subjects · Student Attendance
@@ -63,9 +62,9 @@ Section tabs under the main nav (`nav.js`, admin only):
 
 Detail pages get breadcrumbs (`›` separators, mauve links) and a "Back to {parent}" link. Browser tab titles are `Ledger – {page}` for teachers and `Ledger Admin – {page}` for admins.
 
-### Teacher side (`body.teacher`)
+### Shared look (`body.app`)
 
-Teacher pages are built with `<body class="teacher">` and use their own layout and finish, defined at the end of `assets/ledger.css`:
+Every signed-in page is built with `<body class="app teacher">` or `<body class="app admin">`, and both roles get the same layout and finish (the `body.app` rules at the end of `assets/ledger.css`). Pages that exist for both roles have the same structure; admins keep their extra permissions and admin-only actions, and their class column is the dark "Find a class" card. The notes below say "teacher" where they were first written for the teacher side, but they apply to admins too:
 
 - **Sidebar** (`.tside`, 248px, fixed, ink): wordmark, the main nav as icon rows (the current page is a white pill with a saffron-deep icon), and My Account (with the teacher's avatar) · Log out at the bottom. On screens 900px and narrower it slides in from a **Menu** button in a slim top bar; wider screens have no top bar.
 - **Canvas**: 56px from the sidebar and 56px from the right edge on wide screens (16px on phones). `--t-bg` `#F4F1F5` behind white cards with an 18px radius, a faint border and a soft shadow (`--t-card-shadow`).

@@ -637,17 +637,17 @@ main .segnav a:not([class]):not([style*="color"]):not([aria-current]) { color: v
 @media (max-width: 768px) { .site-top { position: static; } }
 
 /* =====================================================================
-   Teacher side (body.teacher): fixed dark sidebar, soft tinted canvas,
+   Teacher side (body.app): fixed dark sidebar, soft tinted canvas,
    white rounded cards. Admin pages don't have this class.
    ===================================================================== */
-body.teacher {
+body.app {
   --t-bg: #F4F1F5;
   --t-side-w: 248px;
   --t-card-shadow: 0 1px 2px rgba(46, 36, 48, 0.04), 0 8px 24px rgba(46, 36, 48, 0.05);
   --t-r: 18px;
 }
-html:has(body.teacher), body.teacher { background: var(--t-bg); }
-body.teacher > div:first-child { background: var(--t-bg) !important; padding-left: var(--t-side-w); }
+html:has(body.app), body.app { background: var(--t-bg); }
+body.app > div:first-child { background: var(--t-bg) !important; padding-left: var(--t-side-w); }
 
 /* ---------- Sidebar ---------- */
 .tside {
@@ -663,7 +663,7 @@ body.teacher > div:first-child { background: var(--t-bg) !important; padding-lef
   background: rgba(255, 255, 255, 0.07); color: var(--white); text-decoration: none;
 }
 .tside-me:hover { background: rgba(255, 255, 255, 0.12); }
-.tside-av, body.teacher .site-avatar {
+.tside-av, body.app .site-avatar {
   width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
   background: var(--saffron); color: var(--ink); font: 900 15px 'Lato', sans-serif; border: none;
 }
@@ -671,80 +671,80 @@ body.teacher > div:first-child { background: var(--t-bg) !important; padding-lef
 .tside-who b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tside-who small { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
 
-body.teacher .tside .site-nav {
+body.app .tside .site-nav {
   display: flex; flex-direction: column; gap: 4px !important; padding: 0 !important; background: none !important; border: none !important;
 }
-body.teacher .tside .site-nav::before {
+body.app .tside .site-nav::before {
   content: 'Menu'; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.45); padding: 0 12px 6px;
 }
-body.teacher .tside .site-nav a, .tside-foot a {
+body.app .tside .site-nav a, .tside-foot a {
   display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px; border-radius: 12px;
   font-size: 14.5px; font-weight: 400; text-decoration: none; color: rgba(255, 255, 255, 0.78) !important;
   border: none !important; transition: background .15s, color .15s;
 }
-body.teacher .tside .site-nav a svg, .tside-foot a svg { flex-shrink: 0; opacity: 0.85; }
-body.teacher .tside .site-nav a:hover, .tside-foot a:hover { background: rgba(255, 255, 255, 0.09) !important; color: var(--white) !important; }
-body.teacher .tside .site-nav a[aria-current] {
+body.app .tside .site-nav a svg, .tside-foot a svg { flex-shrink: 0; opacity: 0.85; }
+body.app .tside .site-nav a:hover, .tside-foot a:hover { background: rgba(255, 255, 255, 0.09) !important; color: var(--white) !important; }
+body.app .tside .site-nav a[aria-current] {
   background: var(--white) !important; color: var(--ink) !important; font-weight: 700 !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
-body.teacher .tside .site-nav a[aria-current] svg { color: var(--saffron-deep); opacity: 1; }
+body.app .tside .site-nav a[aria-current] svg { color: var(--saffron-deep); opacity: 1; }
 .tside-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
-body.teacher .tside a:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
+body.app .tside a:focus-visible { outline: 3px solid var(--saffron); outline-offset: 2px; }
 
 /* ---------- Top bar: search and profile, sitting on the canvas ---------- */
-body.teacher .site-top { background: var(--t-bg); }
-body.teacher header.site-head { background: transparent !important; border-bottom: none !important; padding: 18px 40px 6px; min-height: 0; }
-body.teacher .tbar-brand { display: none; }
-body.teacher .gsearch { margin-left: auto; max-width: 400px; }
-body.teacher .gsearch input { height: 44px; border: 1px solid transparent; border-radius: 14px; background: var(--white); box-shadow: var(--t-card-shadow); }
-body.teacher .gsearch input:focus { border-color: var(--mauve); }
-body.teacher .site-right { margin-left: 4px; }
-body.teacher .site-avatar { width: 44px; height: 44px; box-shadow: var(--t-card-shadow); cursor: pointer; }
+body.app .site-top { background: var(--t-bg); }
+body.app header.site-head { background: transparent !important; border-bottom: none !important; padding: 18px 40px 6px; min-height: 0; }
+body.app .tbar-brand { display: none; }
+body.app .gsearch { margin-left: auto; max-width: 400px; }
+body.app .gsearch input { height: 44px; border: 1px solid transparent; border-radius: 14px; background: var(--white); box-shadow: var(--t-card-shadow); }
+body.app .gsearch input:focus { border-color: var(--mauve); }
+body.app .site-right { margin-left: 4px; }
+body.app .site-avatar { width: 44px; height: 44px; box-shadow: var(--t-card-shadow); cursor: pointer; }
 
 /* ---------- Page canvas ---------- */
-body.teacher main h1 { font-size: 28px !important; font-weight: 900 !important; letter-spacing: -0.015em; }
-body.teacher .page-head p, body.teacher .page-desc { font-size: 14.5px; }
-body.teacher .card {
+body.app main h1 { font-size: 28px !important; font-weight: 900 !important; letter-spacing: -0.015em; }
+body.app .page-head p, body.app .page-desc { font-size: 14.5px; }
+body.app .card {
   border: 1px solid rgba(46, 36, 48, 0.05) !important; border-radius: var(--t-r) !important;
   box-shadow: var(--t-card-shadow); padding: 22px 24px !important;
 }
-body.teacher .sh { border-bottom: none !important; padding-bottom: 0; font-size: 18px !important; }
-body.teacher a.card { transition: box-shadow .15s, transform .15s; }
-body.teacher a.card:hover { box-shadow: 0 2px 4px rgba(46, 36, 48, 0.06), 0 14px 32px rgba(46, 36, 48, 0.1); transform: translateY(-1px); }
-body.teacher .stat { border: 1px solid rgba(46, 36, 48, 0.05) !important; border-radius: 16px !important; box-shadow: var(--t-card-shadow); }
-body.teacher .note { border-radius: 14px !important; }
-body.teacher .empty { border-radius: var(--t-r) !important; }
+body.app .sh { border-bottom: none !important; padding-bottom: 0; font-size: 18px !important; }
+body.app a.card { transition: box-shadow .15s, transform .15s; }
+body.app a.card:hover { box-shadow: 0 2px 4px rgba(46, 36, 48, 0.06), 0 14px 32px rgba(46, 36, 48, 0.1); transform: translateY(-1px); }
+body.app .stat { border: 1px solid rgba(46, 36, 48, 0.05) !important; border-radius: 16px !important; box-shadow: var(--t-card-shadow); }
+body.app .note { border-radius: 14px !important; }
+body.app .empty { border-radius: var(--t-r) !important; }
 
 /* Class list beside class pages: a floating card instead of a full-height column. */
-body.teacher aside {
+body.app aside {
   margin: 28px 0 28px 40px; align-self: flex-start; position: sticky; top: 28px;
   max-height: calc(100vh - 112px); overflow-y: auto;
   border: 1px solid rgba(46, 36, 48, 0.05) !important; border-radius: var(--t-r); box-shadow: var(--t-card-shadow);
   padding: 16px 10px !important;
 }
-body.teacher aside:empty { display: none; }
-body.teacher aside a { border-radius: 12px !important; border-left: none !important; }
-body.teacher aside a[aria-current] { background: var(--t-bg) !important; box-shadow: inset 3px 0 0 var(--saffron); }
+body.app aside:empty { display: none; }
+body.app aside a { border-radius: 12px !important; border-left: none !important; }
+body.app aside a[aria-current] { background: var(--t-bg) !important; box-shadow: inset 3px 0 0 var(--saffron); }
 
 /* Tables: white panels, small uppercase column labels, no zebra stripes. */
-body.teacher .tbx, body.teacher main div[style*="overflow-x: auto"] {
+body.app .tbx, body.app main div[style*="overflow-x: auto"] {
   border: 1px solid rgba(46, 36, 48, 0.05) !important; border-radius: var(--t-r) !important; box-shadow: var(--t-card-shadow);
 }
-body.teacher .tt thead th {
+body.app .tt thead th {
   background: var(--white) !important; color: var(--stone) !important; font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase;
   border-bottom: 1px solid var(--hairline) !important;
 }
-body.teacher .tt tbody tr:nth-child(even) > *,
-body.teacher .tbl tbody tr:nth-child(even) > *:not(.sum):not(.gap) { background: var(--white) !important; }
-body.teacher .tt tbody tr:hover > *,
-body.teacher .tbl tbody tr:hover > *:not(.gap) { background: #FAF8FB !important; }
-body.teacher .tbl thead th { background: var(--white) !important; }
-body.teacher .tbl .sum { background: #FBF8FB !important; }
-body.teacher .tbl thead .sum { background: var(--mauve-light) !important; }
+body.app .tt tbody tr:nth-child(even) > *,
+body.app .tbl tbody tr:nth-child(even) > *:not(.sum):not(.gap) { background: var(--white) !important; }
+body.app .tt tbody tr:hover > *,
+body.app .tbl tbody tr:hover > *:not(.gap) { background: #FAF8FB !important; }
+body.app .tbl thead th { background: var(--white) !important; }
+body.app .tbl .sum { background: #FBF8FB !important; }
+body.app .tbl thead .sum { background: var(--mauve-light) !important; }
 
 /* Inputs: softer, rounder. */
-body.teacher .in, body.teacher .ta, body.teacher select, body.teacher main input[type="text"], body.teacher main input[type="search"] {
+body.app .in, body.app .ta, body.app select, body.app main input[type="text"], body.app main input[type="search"] {
   border-color: #D8D0D9 !important; border-radius: 10px !important;
 }
 
@@ -830,21 +830,21 @@ body.teacher .in, body.teacher .ta, body.teacher select, body.teacher main input
 
 /* ---------- Narrow screens: the sidebar slides in from the Menu button ---------- */
 @media (max-width: 900px) {
-  body.teacher > div:first-child { padding-left: 0; }
+  body.app > div:first-child { padding-left: 0; }
   .tside { transform: translateX(-100%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; }
   .tside.open { transform: none; visibility: visible; transition: transform .2s ease; box-shadow: 0 0 40px rgba(0, 0, 0, 0.3); }
-  body.teacher .site-menu { display: inline-flex; }
-  body.teacher .tbar-brand { display: flex; }
-  body.teacher header.site-head { padding: 12px 16px 4px; flex-wrap: wrap; }
-  body.teacher .gsearch { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
-  body.teacher .site-right { margin-left: auto; }
-  body.teacher aside { margin: 16px 16px 0; position: static; max-height: none; }
+  body.app .site-menu { display: inline-flex; }
+  body.app .tbar-brand { display: flex; }
+  body.app header.site-head { padding: 12px 16px 4px; flex-wrap: wrap; }
+  body.app .gsearch { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
+  body.app .site-right { margin-left: auto; }
+  body.app aside { margin: 16px 16px 0; position: static; max-height: none; }
   .t-top, .t-hero { grid-template-columns: minmax(0, 1fr); }
 }
-@media print { .tside { display: none !important; } body.teacher > div:first-child { padding-left: 0; } }
+@media print { .tside { display: none !important; } body.app > div:first-child { padding-left: 0; } }
 
 /* ---------- Teacher accents, buttons, tables and icons (from the UI references) ---------- */
-body.teacher {
+body.app {
   --t-blue: #2F62D0; --t-blue-light: #E7EEFC; --t-blue-deep: #1E46A3;
   --t-teal: #1F8F86; --t-teal-light: #DDF3F0;
   --t-rose: #C2416B; --t-rose-light: #FCE7EE;
@@ -857,83 +857,83 @@ body.teacher {
 .ring.blue .val { stroke: var(--t-blue); }
 .ring.teal .val { stroke: var(--t-teal); }
 .ring.blue .track, .ring.teal .track { stroke: #ECEAF1; }
-body.teacher .t-bar i { background: linear-gradient(90deg, var(--t-blue), #5B86E5); }
-body.teacher .tside .site-nav a[aria-current] svg { color: var(--t-blue); }
-body.teacher .stat:first-child { background: var(--t-blue-light) !important; border-color: #CFDCF8 !important; }
+body.app .t-bar i { background: linear-gradient(90deg, var(--t-blue), #5B86E5); }
+body.app .tside .site-nav a[aria-current] svg { color: var(--t-blue); }
+body.app .stat:first-child { background: var(--t-blue-light) !important; border-color: #CFDCF8 !important; }
 
 /* Buttons: rounded rectangles. Primary is filled navy, secondary outlined, small ones tinted. */
-body.teacher .btn { border-radius: 10px !important; height: 42px; padding: 0 18px !important; border: 1.5px solid var(--t-navy) !important; color: var(--t-navy) !important; background: var(--white) !important; }
-body.teacher .btn:hover { background: var(--t-blue-light) !important; border-color: var(--t-blue) !important; color: var(--t-blue-deep) !important; }
-body.teacher .btn.p { background: var(--t-navy) !important; border-color: var(--t-navy) !important; color: var(--white) !important; }
-body.teacher .btn.p:hover { background: var(--t-blue-deep) !important; border-color: var(--t-blue-deep) !important; color: var(--white) !important; box-shadow: 0 6px 16px rgba(31, 35, 80, 0.25); }
-body.teacher .btn.s { height: 34px; border-radius: 8px !important; font-size: 13px; padding: 0 12px !important; }
-body.teacher .btn.s.p { background: var(--t-blue) !important; border-color: var(--t-blue) !important; }
-body.teacher .btn.danger { color: var(--debit) !important; border-color: #F0B9B4 !important; background: #FDECEA !important; }
-body.teacher .btn svg { stroke-width: 2.2; }
-body.teacher main button:not(.btn):not([class*="tab"]):not([role="tab"]):not(.raw):not(.slot):not(.tchip-body):not(.tchip-x):not(.linkbtn) { border-radius: 10px !important; }
+body.app .btn { border-radius: 10px !important; height: 42px; padding: 0 18px !important; border: 1.5px solid var(--t-navy) !important; color: var(--t-navy) !important; background: var(--white) !important; }
+body.app .btn:hover { background: var(--t-blue-light) !important; border-color: var(--t-blue) !important; color: var(--t-blue-deep) !important; }
+body.app .btn.p { background: var(--t-navy) !important; border-color: var(--t-navy) !important; color: var(--white) !important; }
+body.app .btn.p:hover { background: var(--t-blue-deep) !important; border-color: var(--t-blue-deep) !important; color: var(--white) !important; box-shadow: 0 6px 16px rgba(31, 35, 80, 0.25); }
+body.app .btn.s { height: 34px; border-radius: 8px !important; font-size: 13px; padding: 0 12px !important; }
+body.app .btn.s.p { background: var(--t-blue) !important; border-color: var(--t-blue) !important; }
+body.app .btn.danger { color: var(--debit) !important; border-color: #F0B9B4 !important; background: #FDECEA !important; }
+body.app .btn svg { stroke-width: 2.2; }
+body.app main button:not(.btn):not([class*="tab"]):not([role="tab"]):not(.raw):not(.slot):not(.tchip-body):not(.tchip-x):not(.linkbtn) { border-radius: 10px !important; }
 
 /* Links and test names in blue */
-body.teacher main a:not([class]):not([style*="color"]):not([aria-current]),
-body.teacher .nm, body.teacher .evl, body.teacher .back, body.teacher .tt a, body.teacher .crumbs a {
+body.app main a:not([class]):not([style*="color"]):not([aria-current]),
+body.app .nm, body.app .evl, body.app .back, body.app .tt a, body.app .crumbs a {
   color: var(--t-blue) !important; text-decoration-color: rgba(47, 98, 208, 0.3) !important;
 }
-body.teacher .nm { color: var(--ink) !important; text-decoration: none !important; font-weight: 700; }
-body.teacher .nm:hover { color: var(--t-blue) !important; }
+body.app .nm { color: var(--ink) !important; text-decoration: none !important; font-weight: 700; }
+body.app .nm:hover { color: var(--t-blue) !important; }
 
 /* Tables: small uppercase headers, roomy rows, soft row dividers, blue hover */
-body.teacher .tbl thead th { color: var(--stone); font-size: 12px; }
-body.teacher .tbl thead th .evl { font-size: 13px; text-transform: none; }
-body.teacher .tbl .name, body.teacher .tbl thead .name { text-transform: uppercase; letter-spacing: 0.06em; }
-body.teacher .tbl tbody .name { text-transform: none; letter-spacing: 0; }
-body.teacher .tbl th, body.teacher .tbl td { border-right-color: #F1EEF3 !important; border-bottom-color: #F1EEF3 !important; }
-body.teacher .tt th, body.teacher .tt td { border-bottom-color: #F1EEF3 !important; height: 54px; }
-body.teacher .tt thead th { height: 44px; }
-body.teacher .tt tbody tr:hover > *, body.teacher .tbl tbody tr:hover > *:not(.gap) { background: #F6F8FE !important; }
-body.teacher .tbl thead .sum { background: var(--t-blue-light) !important; color: var(--t-navy) !important; }
-body.teacher .tbl .sum { background: #F8FAFE !important; }
-body.teacher .tbl .sum.first { border-left: 2px solid var(--t-blue) !important; }
+body.app .tbl thead th { color: var(--stone); font-size: 12px; }
+body.app .tbl thead th .evl { font-size: 13px; text-transform: none; }
+body.app .tbl .name, body.app .tbl thead .name { text-transform: uppercase; letter-spacing: 0.06em; }
+body.app .tbl tbody .name { text-transform: none; letter-spacing: 0; }
+body.app .tbl th, body.app .tbl td { border-right-color: #F1EEF3 !important; border-bottom-color: #F1EEF3 !important; }
+body.app .tt th, body.app .tt td { border-bottom-color: #F1EEF3 !important; height: 54px; }
+body.app .tt thead th { height: 44px; }
+body.app .tt tbody tr:hover > *, body.app .tbl tbody tr:hover > *:not(.gap) { background: #F6F8FE !important; }
+body.app .tbl thead .sum { background: var(--t-blue-light) !important; color: var(--t-navy) !important; }
+body.app .tbl .sum { background: #F8FAFE !important; }
+body.app .tbl .sum.first { border-left: 2px solid var(--t-blue) !important; }
 /* Status tags as soft pills */
-body.teacher .tag { border-radius: 999px !important; padding: 3px 10px; }
-body.teacher .tag.ok { background: var(--t-teal-light) !important; color: var(--t-teal) !important; }
-body.teacher .tag:not(.ok):not(.warn):not(.bad):not(.dk):not(.dash) { background: var(--t-blue-light) !important; color: var(--t-blue-deep) !important; }
+body.app .tag { border-radius: 999px !important; padding: 3px 10px; }
+body.app .tag.ok { background: var(--t-teal-light) !important; color: var(--t-teal) !important; }
+body.app .tag:not(.ok):not(.warn):not(.bad):not(.dk):not(.dash) { background: var(--t-blue-light) !important; color: var(--t-blue-deep) !important; }
 
 /* Tabs: blue underline */
-body.teacher .tab.on, body.teacher nav[aria-label]:not([aria-label="Primary"]) a[aria-current] { border-bottom-color: var(--t-blue) !important; color: var(--t-navy) !important; }
-body.teacher .tab span, body.teacher .count { background: var(--t-blue-light) !important; color: var(--t-blue-deep) !important; }
+body.app .tab.on, body.app nav[aria-label]:not([aria-label="Primary"]) a[aria-current] { border-bottom-color: var(--t-blue) !important; color: var(--t-navy) !important; }
+body.app .tab span, body.app .count { background: var(--t-blue-light) !important; color: var(--t-blue-deep) !important; }
 
 /* Icons: thinner outline strokes, like the references */
-body.teacher .tside svg, body.teacher .ic-tile svg, body.teacher .isearch svg, body.teacher .gsearch svg { stroke-width: 1.75; }
-body.teacher .tside-av, body.teacher .site-avatar { background: linear-gradient(135deg, #FFB25E, var(--saffron)); }
+body.app .tside svg, body.app .ic-tile svg, body.app .isearch svg, body.app .gsearch svg { stroke-width: 1.75; }
+body.app .tside-av, body.app .site-avatar { background: linear-gradient(135deg, #FFB25E, var(--saffron)); }
 
 /* Inputs: blue focus */
-body.teacher .in:focus, body.teacher .ta:focus, body.teacher select:focus, body.teacher input:focus, body.teacher .gsearch input:focus {
+body.app .in:focus, body.app .ta:focus, body.app select:focus, body.app input:focus, body.app .gsearch input:focus {
   outline: 3px solid rgba(47, 98, 208, 0.18) !important; outline-offset: 0 !important; border-color: var(--t-blue) !important;
 }
-body.teacher :focus-visible { outline-color: var(--t-blue); }
+body.app :focus-visible { outline-color: var(--t-blue); }
 
 /* Timetable chips and today list pick up the blue accent */
-body.teacher .slot.me { background: var(--t-blue-light); border-color: #CFDCF8; }
-body.teacher .t-day li.now > a, body.teacher .t-day li.now > div { background: var(--t-blue-light); box-shadow: inset 3px 0 0 var(--t-blue); }
-body.teacher .t-day .when b { color: var(--t-navy); }
-body.teacher .t-recent a:hover, body.teacher .t-day li > a:hover { box-shadow: inset 0 0 0 1px var(--t-blue); }
-body.teacher .t-recent a b { color: var(--t-blue); }
-body.teacher .note { background: var(--t-blue-light) !important; border-color: #CFDCF8 !important; }
+body.app .slot.me { background: var(--t-blue-light); border-color: #CFDCF8; }
+body.app .t-day li.now > a, body.app .t-day li.now > div { background: var(--t-blue-light); box-shadow: inset 3px 0 0 var(--t-blue); }
+body.app .t-day .when b { color: var(--t-navy); }
+body.app .t-recent a:hover, body.app .t-day li > a:hover { box-shadow: inset 0 0 0 1px var(--t-blue); }
+body.app .t-recent a b { color: var(--t-blue); }
+body.app .note { background: var(--t-blue-light) !important; border-color: #CFDCF8 !important; }
 
 /* ---------- Teacher: no top bar on wide screens (search removed; avatar sits by My Account) ---------- */
-body.teacher .site-top { display: none; }
+body.app .site-top { display: none; }
 .tside-av.sm { width: 26px; height: 26px; font-size: 12px; }
-@media (max-width: 900px) { body.teacher .site-top { display: block; } }
+@media (max-width: 900px) { body.app .site-top { display: block; } }
 
 /* Page titles line up with the buttons beside them. */
-body.teacher .page-head { align-items: flex-start; }
-body.teacher .page-head h1 { min-height: 42px; display: flex; align-items: center; line-height: 1.2; }
+body.app .page-head { align-items: flex-start; }
+body.app .page-head h1 { min-height: 42px; display: flex; align-items: center; line-height: 1.2; }
 
 /* Class column: grade above subject, a star for the class teacher. */
-body.teacher .side-class { gap: 1px; }
-body.teacher .side-class .side-grade { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-body.teacher .side-class > span { font-size: 14.5px; font-weight: 700; color: var(--ink); }
-body.teacher .side-class .side-star { color: #9A5B00; font-weight: 700; }
-body.teacher .side-class .side-star span { color: var(--saffron); }
+body.app .side-class { gap: 1px; }
+body.app .side-class .side-grade { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+body.app .side-class > span { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+body.app .side-class .side-star { color: #9A5B00; font-weight: 700; }
+body.app .side-class .side-star span { color: var(--saffron); }
 
 /* Class stats under the class column: a short list with accent edges. */
 .side-stats { display: flex; flex-direction: column; gap: 6px; }
@@ -946,7 +946,7 @@ body.teacher .side-class .side-star span { color: var(--saffron); }
 .side-stats li.teal { border-left-color: var(--t-teal, #1F8F86); } .side-stats li.teal b { color: var(--t-teal, #1F8F86); }
 .side-stats li.rose { border-left-color: var(--t-rose, #C2416B); } .side-stats li.rose b { color: var(--t-rose, #C2416B); }
 .side-stats li.amber { border-left-color: var(--saffron); } .side-stats li.amber b { color: #9A5B00; }
-body.teacher aside .side-sep { margin: 12px 4px; }
+body.app aside .side-sep { margin: 12px 4px; }
 
 /* Gradebook: roll numbers, and the name and both total columns stay put while the tests scroll. */
 .roll { display: inline-block; width: 30px; flex-shrink: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -981,19 +981,19 @@ body.teacher aside .side-sep { margin: 12px 4px; }
 .gb-key .key-label { color: var(--ink); font-weight: 700; }
 
 /* Class tabs: a segmented control, so they read as navigation rather than part of the title. */
-body.teacher nav.tabs[aria-label="Class sections"] {
+body.app nav.tabs[aria-label="Class sections"] {
   display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; margin-top: 2px;
   background: var(--white); border: 1px solid #DCD6E2 !important; border-radius: 12px; box-shadow: var(--t-card-shadow);
 }
-body.teacher nav.tabs[aria-label="Class sections"] .tab {
+body.app nav.tabs[aria-label="Class sections"] .tab {
   height: 36px; padding: 0 16px; border: none !important; border-radius: 9px; font-size: 14px; font-weight: 700; color: var(--muted) !important;
 }
-body.teacher nav.tabs[aria-label="Class sections"] .tab:hover { background: var(--t-blue-light, #E7EEFC); color: var(--t-navy, #1F2350) !important; }
-body.teacher nav.tabs[aria-label="Class sections"] .tab.on,
-body.teacher nav.tabs[aria-label="Class sections"] a[aria-current] { background: var(--t-navy, #1F2350) !important; color: var(--white) !important; }
+body.app nav.tabs[aria-label="Class sections"] .tab:hover { background: var(--t-blue-light, #E7EEFC); color: var(--t-navy, #1F2350) !important; }
+body.app nav.tabs[aria-label="Class sections"] .tab.on,
+body.app nav.tabs[aria-label="Class sections"] a[aria-current] { background: var(--t-navy, #1F2350) !important; color: var(--white) !important; }
 
 /* ---------- Teacher class column: a dark class list card, a white stats card ---------- */
-body.teacher aside {
+body.app aside {
   background: transparent !important; border: none !important; box-shadow: none; padding: 0 !important;
   display: flex; flex-direction: column; gap: 16px !important; overflow: visible;
 }
@@ -1002,12 +1002,12 @@ body.teacher aside {
 .side-dark .side-h { color: rgba(255, 255, 255, 0.55); }
 .side-dark .side-link { color: rgba(255, 255, 255, 0.85) !important; }
 .side-dark .side-link small { color: rgba(255, 255, 255, 0.55); }
-body.teacher .side-dark .side-class > span { color: var(--white); }
-body.teacher .side-dark .side-class .side-grade { color: rgba(255, 255, 255, 0.55); }
-body.teacher .side-dark .side-class .side-star { color: #FFC27A; }
-body.teacher aside .side-dark a:not([aria-current]):hover { background: rgba(255, 255, 255, 0.08) !important; }
-body.teacher aside .side-dark a[aria-current] { background: rgba(255, 255, 255, 0.12) !important; box-shadow: inset 3px 0 0 var(--saffron); }
-body.teacher aside .side-dark a[aria-current] > span { color: var(--white); }
+body.app .side-dark .side-class > span { color: var(--white); }
+body.app .side-dark .side-class .side-grade { color: rgba(255, 255, 255, 0.55); }
+body.app .side-dark .side-class .side-star { color: #FFC27A; }
+body.app aside .side-dark a:not([aria-current]):hover { background: rgba(255, 255, 255, 0.08) !important; }
+body.app aside .side-dark a[aria-current] { background: rgba(255, 255, 255, 0.12) !important; box-shadow: inset 3px 0 0 var(--saffron); }
+body.app aside .side-dark a[aria-current] > span { color: var(--white); }
 .side-dark .in { background: rgba(255, 255, 255, 0.1) !important; border-color: rgba(255, 255, 255, 0.18) !important; color: var(--white) !important; }
 .side-dark .in::placeholder { color: rgba(255, 255, 255, 0.5); }
 .side-dark a:focus-visible { outline: 3px solid var(--saffron) !important; outline-offset: 1px; }
@@ -1054,21 +1054,21 @@ dialog.modal.pop[open] { animation: pop-in .16s ease-out; }
 .combo-opt { padding: 9px 10px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .combo-opt:hover { background: var(--mauve-light); }
 .combo-opt[aria-selected="true"] { background: var(--mauve-light); box-shadow: inset 3px 0 0 var(--saffron); }
-body.teacher .combo-opt:hover, body.teacher .combo-opt[aria-selected="true"] { background: var(--t-blue-light, #E7EEFC); box-shadow: inset 3px 0 0 var(--t-blue, #2F62D0); }
+body.app .combo-opt:hover, body.app .combo-opt[aria-selected="true"] { background: var(--t-blue-light, #E7EEFC); box-shadow: inset 3px 0 0 var(--t-blue, #2F62D0); }
 .combo-none { padding: 10px; font-size: 13.5px; color: var(--muted); }
 
 /* All Subjects: the search panel is dark. */
-body.teacher .card.card-dark { background: var(--ink) !important; border-color: var(--ink) !important; }
+body.app .card.card-dark { background: var(--ink) !important; border-color: var(--ink) !important; }
 .card-dark .sh { color: var(--white) !important; }
 .card-dark .fl { color: rgba(255, 255, 255, 0.6) !important; }
 .card-dark .combo .combo-in { background: rgba(255, 255, 255, 0.08) !important; border-color: rgba(255, 255, 255, 0.2) !important; color: var(--white) !important; }
 .card-dark .combo .combo-in::placeholder { color: rgba(255, 255, 255, 0.55); font-style: normal; }
 .card-dark .combo-caret { color: rgba(255, 255, 255, 0.6); }
-body.teacher .card-dark .btn { background: transparent !important; border-color: rgba(255, 255, 255, 0.5) !important; color: var(--white) !important; }
-body.teacher .card-dark .btn:hover { background: rgba(255, 255, 255, 0.1) !important; border-color: var(--white) !important; }
+body.app .card-dark .btn { background: transparent !important; border-color: rgba(255, 255, 255, 0.5) !important; color: var(--white) !important; }
+body.app .card-dark .btn:hover { background: rgba(255, 255, 255, 0.1) !important; border-color: var(--white) !important; }
 
 /* More room between the class column and the page beside it. */
-body.teacher aside { margin-right: 16px; }
+body.app aside { margin-right: 16px; }
 
 /* Dropdown arrow: larger and clearer, especially on the dark search panels. */
 .combo-caret { right: 8px; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 6px; color: var(--ink); }
@@ -1080,8 +1080,8 @@ body.teacher aside { margin-right: 16px; }
 .card-dark .in:not(.combo-in) { background: rgba(255, 255, 255, 0.08) !important; border-color: rgba(255, 255, 255, 0.2) !important; color: var(--white) !important; }
 .card-dark .in::placeholder { color: rgba(255, 255, 255, 0.55) !important; font-style: normal; }
 .card-dark .ck { color: var(--white); text-transform: none; letter-spacing: 0; }
-body.teacher .card-dark .btn.p { background: var(--white) !important; border-color: var(--white) !important; color: var(--t-navy, #1F2350) !important; }
-body.teacher .card-dark .btn.p:hover { background: var(--t-blue-light, #E7EEFC) !important; }
+body.app .card-dark .btn.p { background: var(--white) !important; border-color: var(--white) !important; color: var(--t-navy, #1F2350) !important; }
+body.app .card-dark .btn.p:hover { background: var(--t-blue-light, #E7EEFC) !important; }
 /* The arrow always takes its box's colour (overrides the general icon stroke rule). */
 .combo-caret svg, .combo-caret svg path { stroke: currentColor !important; stroke-width: 2.6 !important; }
 .combo-list { color: var(--ink); }
@@ -1096,18 +1096,18 @@ body.teacher .card-dark .btn.p:hover { background: var(--t-blue-light, #E7EEFC) 
 .ptm.yes { background: var(--t-teal-light, #DDF3F0); color: var(--t-teal, #1F8F86); }
 .ptm.no { background: #F1EEF4; color: var(--muted); }
 /* Section nav in the side column: keep it in view and give sections room below the top. */
-body.teacher main section.card[id] { scroll-margin-top: 24px; }
-html:has(body.teacher) { scroll-behavior: smooth; }
+body.app main section.card[id] { scroll-margin-top: 24px; }
+html:has(body.app) { scroll-behavior: smooth; }
 /* Student documents: Upload is a dark navy button. */
-body.teacher .btn.s.p.upload { background: var(--t-navy, #1F2350) !important; border-color: var(--t-navy, #1F2350) !important; color: var(--white) !important; }
-body.teacher .btn.s.p.upload:hover { background: var(--t-blue-deep, #1E46A3) !important; border-color: var(--t-blue-deep, #1E46A3) !important; }
+body.app .btn.s.p.upload { background: var(--t-navy, #1F2350) !important; border-color: var(--t-navy, #1F2350) !important; color: var(--white) !important; }
+body.app .btn.s.p.upload:hover { background: var(--t-blue-deep, #1E46A3) !important; border-color: var(--t-blue-deep, #1E46A3) !important; }
 
 /* ---------- Teacher pages: more room beside the sidebar and at the right edge ---------- */
 @media (min-width: 901px) {
-  body.teacher main { padding-left: 56px !important; padding-right: 56px !important; }
-  body.teacher aside { margin-left: 56px; }
+  body.app main { padding-left: 56px !important; padding-right: 56px !important; }
+  body.app aside { margin-left: 56px; }
   /* Beside a class column, the page keeps its usual gap to that column. */
-  body.teacher aside:not(:empty) ~ main { padding-left: 32px !important; }
+  body.app aside:not(:empty) ~ main { padding-left: 32px !important; }
 }
 
 /* ---------- Teacher dashboard: today's attendance cards ---------- */
@@ -1128,3 +1128,25 @@ a.att-name:hover { text-decoration: underline; }
 .t-day-head b { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
 .t-day-head span { font-size: 12.5px; color: var(--muted); }
 .t-day + .t-day-head, .dash-empty + .t-day-head { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--hairline); }
+
+/* ---------- Sidebar: a section's own pages, listed under it (admin sections) ---------- */
+.tside .site-sub { display: flex; flex-direction: column; gap: 1px; padding: 2px 0 6px 30px; margin: 0; background: none !important; border: none !important; position: static; }
+.tside .site-sub[hidden] { display: none; }
+.tside .site-sub a { display: flex; align-items: center; min-height: 34px; padding: 0 12px; border-radius: 9px; border: none !important; font-size: 13.5px; color: rgba(255, 255, 255, 0.66) !important; text-decoration: none; position: relative; }
+.tside .site-sub a::before { content: ''; position: absolute; left: -10px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.tside .site-sub a:hover { background: rgba(255, 255, 255, 0.08); color: var(--white) !important; }
+.tside .site-sub a[aria-current] { color: var(--white) !important; font-weight: 700; background: rgba(255, 255, 255, 0.1); }
+.tside .site-sub a[aria-current]::before { background: var(--saffron); }
+.tside .site-sub a:focus-visible { outline: 3px solid var(--saffron); outline-offset: 1px; }
+/* The Admin badge beside the wordmark. */
+.tside .site-badge { background: var(--saffron); color: var(--ink); align-self: center; margin-left: auto; }
+.tbar-brand .site-badge { margin-left: 6px; }
+/* Class finder (admins) inside the dark class column: labels and dropdowns on dark. */
+.side-dark .fl { color: rgba(255, 255, 255, 0.6) !important; }
+.side-dark .combo .combo-in { background: rgba(255, 255, 255, 0.08) !important; border-color: rgba(255, 255, 255, 0.2) !important; color: var(--white) !important; }
+.side-dark .combo .combo-in::placeholder { color: rgba(255, 255, 255, 0.55); font-style: normal; }
+.side-dark .combo-caret { background: rgba(255, 255, 255, 0.14); }
+.side-dark .combo-caret svg, .side-dark .combo-caret svg path { stroke: var(--white) !important; }
+.side-dark .side-sep { background: rgba(255, 255, 255, 0.12) !important; }
+.side-dark a:not(.side-link) { color: #FFC27A !important; }
+.tside-foot a[aria-current] { background: rgba(255, 255, 255, 0.12) !important; color: var(--white) !important; font-weight: 700; }

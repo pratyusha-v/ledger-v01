@@ -64,15 +64,16 @@ export async function adminSidebar(ctx, { classId } = {}) {
   const draw = () => {
     const rows = classes.filter((c) => (!g.value || c.grade_id === +g.value) && (!s.value || c.subject_id === +s.value) && (!t.value || c.teacher_id === t.value));
     count.textContent = `Matching classes · ${rows.length}`;
-    mount(list, rows.map((c) => h('a', { class: 'side-link', href: ctx.link('Main', { class: c.id }), 'aria-current': c.id === classId ? 'true' : undefined },
-      h('span', {}, className(c)), h('small', {}, c.teacher?.name || 'No teacher'))));
+    // Same look as the teacher's class list: grade over subject, then the teacher.
+    mount(list, rows.map((c) => h('a', { class: 'side-link side-class', href: ctx.link('Main', { class: c.id }), 'aria-current': c.id === classId ? 'true' : undefined },
+      h('small', { class: 'side-grade' }, c.grade.name), h('span', {}, c.subject.name), h('small', {}, c.teacher?.name || 'No teacher'))));
   };
   [g, s, t].forEach((x) => x.addEventListener('change', draw));
   draw();
-  mount(ctx.aside,
+  mount(ctx.aside, h('div', { class: 'side-card side-dark' },
     h('div', { class: 'side-h' }, 'Find a class', h('a', { href: 'AdminAllClassesStart.html', style: 'font-size: 12px; text-transform: none; letter-spacing: 0' }, 'Search')),
-    field('Grade', g), field('Subject', s), field('Teacher', t),
-    h('div', { class: 'side-sep' }), h('div', { class: 'side-h' }, count), list);
+    h('div', { class: 'stack', style: 'gap: 10px; padding: 0 6px' }, field('Grade', g), field('Subject', s), field('Teacher', t)),
+    h('div', { class: 'side-sep' }), h('div', { class: 'side-h' }, count), list));
 }
 
 export function classSidebar(ctx, opts) {
@@ -82,10 +83,9 @@ export function classSidebar(ctx, opts) {
 
 // Gradebook / Attendance tabs for a class page.
 export function classTabs(ctx, cls, active) {
-  // Teachers see what each tab lets them do: only the grade's class teacher takes attendance.
-  const homeroom = cls.grade?.class_teacher_id === ctx.me.id;
-  const items = ctx.isAdmin ? [['gradebook', 'Gradebook'], ['attendance', 'Attendance']]
-    : [['gradebook', 'View Gradebook'], ['attendance', homeroom ? 'Take Attendance' : 'View Attendance']];
+  // Each tab says what it lets you do: admins and the grade's class teacher take attendance.
+  const takes = ctx.isAdmin || cls.grade?.class_teacher_id === ctx.me.id;
+  const items = [['gradebook', 'View Gradebook'], ['attendance', takes ? 'Take Attendance' : 'View Attendance']];
   return h('nav', { class: 'tabs', 'aria-label': 'Class sections' }, items.map(([key, label]) => {
     const href = key === 'gradebook'
       ? ctx.link(ctx.isAdmin || cls.teacher_id === ctx.me.id ? 'Main' : 'AllClasses', { class: cls.id })

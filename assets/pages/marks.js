@@ -3,7 +3,7 @@ import { db, must, h, mount, param, go, redirect, guardUnsaved, getClass, getRos
   pageHead, backLink, emptyState, studentName, select, field, input, textarea, tag, toast, busy, confirmBox, notice, askNo } from '../lib.js';
 import { classSidebar } from './common.js';
 import { setParents } from '../nav.js';
-import { SORTS, sortRows, statsCard } from './test.js';
+import { SORTS, sortRows } from './test.js';
 
 // Teacher view: the test's stats as one thin ribbon above the marks.
 function statsRibbon(s, max, count) {
@@ -27,9 +27,8 @@ export async function render(ctx) {
   if (cls) setParents([[className(cls), ctx.link('Main', { class: cls.id })], ...(test ? [[test.name, ctx.link('TestDetail', { test: test.id })]] : [])]);
   const editable = (ctx.isAdmin || cls.teacher_id === ctx.me.id) && !cls.year?.closed;
   if (!editable) return redirect(test ? ctx.link('TestDetail', { test: test.id }) : ctx.link('AllClasses', { class: classId }));
-  // Teachers get the form full width: no class column, and only a back link above it.
-  const teacher = !ctx.isAdmin;
-  if (teacher) ctx.aside?.remove(); else await classSidebar(ctx, { classId });
+  // The form is full width: no class column, and only a back link above it.
+  ctx.aside?.remove();
 
   const roster = await getRoster(classId);
   const existing = test ? must(await db.from('marks').select('*').eq('evaluation_id', test.id)) : [];
@@ -65,7 +64,7 @@ export async function render(ctx) {
   const refreshStats = () => {
     const { mx, marks } = current();
     const s = testStats({ max_marks: mx }, roster, marks);
-    mount(statsBox, teacher ? statsRibbon(s, mx || 1, roster.length) : statsCard(s, mx || 1, roster.length));
+    mount(statsBox, statsRibbon(s, mx || 1, roster.length));
     wroteOut.textContent = `${s.wrote.length} of ${roster.length}`;
     absentOut.textContent = String(s.absent.length);
     maxHead.textContent = mx ? n1(mx) : '—';
@@ -126,10 +125,9 @@ export async function render(ctx) {
     if (upserts.length) must(await db.from('marks').upsert(upserts));
     if (cleared.length && test) must(await db.from('marks').delete().eq('evaluation_id', saved.id).in('student_id', cleared));
     guard?.clear();
-    if (teacher) await notice(test ? 'Changes saved' : 'Test saved', `${fields.name} is saved in ${className(cls)}.`);
-    else toast('Saved');
-    // Teachers land back on the gradebook after adding a test, where it now shows.
-    go(adding && !ctx.isAdmin ? ctx.link('Main', { class: classId }) : ctx.link('TestDetail', { test: saved.id }));
+    await notice(test ? 'Changes saved' : 'Test saved', `${fields.name} is saved in ${className(cls)}.`);
+    // Adding a test lands back on the gradebook, where it now shows.
+    go(adding ? ctx.link('Main', { class: classId }) : ctx.link('TestDetail', { test: saved.id }));
   }).catch(() => {}) });
 
   const del = test ? btn('Delete Test', { danger: true, onclick: async () => {
@@ -138,17 +136,15 @@ export async function render(ctx) {
   } }) : null;
 
   const cancelHref = test ? ctx.link('TestDetail', { test: test.id }) : ctx.link('Main', { class: classId });
-  // Teachers confirm before cancelling; No is the default.
-  const cancel = teacher
-    ? btn('Cancel', { onclick: async () => {
-      if (!(await askNo('Are you sure you want to cancel?', test ? 'Your changes to this test won’t be saved.' : 'The test details and marks you’ve entered won’t be saved.', 'Yes, cancel'))) return;
-      guard?.clear();
-      go(cancelHref);
-    } })
-    : btn('Cancel', { href: cancelHref });
+  // Cancelling asks first; No is the default.
+  const cancel = btn('Cancel', { onclick: async () => {
+    if (!(await askNo('Are you sure you want to cancel?', test ? 'Your changes to this test won’t be saved.' : 'The test details and marks you’ve entered won’t be saved.', 'Yes, cancel'))) return;
+    guard?.clear();
+    go(cancelHref);
+  } });
   mount(ctx.main, h('div', { class: 'stack' },
     backLink(test ? 'Back to test details' : 'Back to gradebook', cancelHref),
-    pageHead(adding ? 'Add Test' : `Edit – ${test.name}`, teacher ? className(cls) : `${className(cls)} · ${extra ? 'Extracurricular grading. ' : ''}${adding ? 'Fill in the test details. Marks can be added now or later.' : 'Editing test details and marks'}`,
+    pageHead(adding ? 'Add Test' : `Edit – ${test.name}`, className(cls),
       [del, cancel, save]),
     h('div', { class: 'cols' },
       h('div', { class: 'stack' },
@@ -157,14 +153,13 @@ export async function render(ctx) {
           h('dl', { class: 'kv', style: 'grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr))' },
             h('div', {}, h('dt', {}, 'Students who wrote it'), wroteOut), h('div', {}, h('dt', {}, 'Absent'), absentOut)),
           field('Syllabus covered', syllabus, { style: 'grid-column: span 2' }))),
-        teacher ? null : statsBox,
         card('Teacher’s Notes', notes)),
       h('div', { class: 'stack' },
-        teacher ? statsBox : null,
+        statsBox,
         card('Student Marks', roster.length
           ? [h('div', { class: 'row', style: 'justify-content: flex-end' }, h('span', { class: 'muted small' }, 'Sorted by'), sortSel), tableBox]
           : h('p', { class: 'muted', style: 'margin: 0' }, 'No students on this class roster yet.'))))));
   drawTable();
   // Teachers get a warning before leaving with unsaved test details or marks.
-  const guard = ctx.isAdmin ? null : guardUnsaved(ctx.main);
+  const guard = guardUnsaved(ctx.main);
 }

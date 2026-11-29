@@ -3,7 +3,6 @@
 import { db, must, h, mount, param, subjectResult, getGrades, getYears, getCurrentYear, getClasses, getSettings, fmtDate, fmtDMY, ageOn, n1, pct, letterGrade, btn,
   stat, tag, tabs, backLink, emptyState, studentName, input, select, field, textarea, checkbox, modal, toast, uploadDocument,
   openDocument, confirmBox, readAadhaar, fmtAadhaar } from '../lib.js';
-import { classSidebar } from './common.js';
 import { siblingPicker } from './assign.js';
 
 const SECTIONS = [['personal', 'Personal'], ['family', 'Family & Contact'], ['health', 'Health'], ['attendance', 'Attendance'],
@@ -51,7 +50,6 @@ function marksTable(r, testHref) {
 export async function render(ctx) {
   const id = Number(param('id'));
   const s = id ? must(await db.from('students').select('*, grade:grade_levels(id, name)').eq('id', id).maybeSingle()) : null;
-  if (ctx.isAdmin) await classSidebar(ctx, {});
   if (!s) { mount(ctx.main, emptyState('Student not found', 'Search for the student by name or admission number.', btn('Students', { href: ctx.link('SearchStart') }), 'search')); return; }
 
   const [year, years, settings] = await Promise.all([getCurrentYear(), getYears(), getSettings()]);
@@ -79,7 +77,6 @@ export async function render(ctx) {
   const section = (key, title, extra, ...body) => h('section', { class: 'card', id: key },
     h('div', { class: 'sh' }, h('span', {}, title), h('span', { class: 'row' }, extra)), ...body);
   const testHref = (e) => ctx.link('TestDetail', { test: e.id });
-  const classHref = (c) => ctx.link(admin || c.teacher_id === ctx.me.id ? 'Main' : 'AllClasses', { class: c.id });
 
   // Attendance by month.
   const byMonth = new Map(MONTH_ORDER.map((m) => [m, { days: 0, present: 0, absent: 0 }]));
@@ -130,14 +127,12 @@ export async function render(ctx) {
       h('div', { class: 'spread', style: 'align-items: center' },
         h('div', { class: 'row' }, h('b', {}, c.subject.name), h('span', { class: 'muted small' }, `Teacher: ${c.teacher?.name || 'Not assigned'}`),
           tag(r.pct === null ? 'No marks yet' : `${pct(r.pct)} · ${letterGrade(r.pct)}`, r.pct === null ? '' : 'ok')),
-        h('span', { class: 'row' }, admin ? btn('Open gradebook', { small: true, href: classHref(c) }) : null,
+        h('span', { class: 'row' },
           admin || c.teacher_id === ctx.me.id ? btn('Edit skills & feedback', { small: true, icon: 'edit', onclick: () => editSubjectNotes(s, c, n, reload) }) : null)),
       marksTable(r, testHref),
-      admin ? h('div', { class: 'grid2', style: 'align-items: start' },
-        h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, 'Skills & Conduct'), simpleTable(['Particulars', 'Grade'], n.skills || [])), feedback(n))
-        : skillsAndFeedback(n));
+      skillsAndFeedback(n));
   };
-  // Teachers: skills split into a column of six and a column of three, with Feedback under the three.
+  // Skills split into a column of six and a column of three, with Feedback under the three.
   const feedback = (n) => h('div', { class: 'stack', style: 'gap: 8px' }, h('b', {}, 'Feedback'),
     h('dl', { class: 'kv', style: 'grid-template-columns: 1fr' },
       [['Teacher feedback on student', n.teacher_feedback], ['Student feedback on teacher', n.student_feedback]]
@@ -172,7 +167,7 @@ export async function render(ctx) {
       h('div', { class: 'spread', style: 'align-items: center' },
         h('div', { class: 'row' }, h('b', {}, t.name), t.cls ? h('span', { class: 'muted small' }, `Teacher: ${t.cls.teacher?.name || 'Not assigned'}`) : null,
           r && r.pct !== null ? tag(`${pct(r.pct)} · ${letterGrade(r.pct)}`, 'ok') : null),
-        h('span', { class: 'row' }, t.cls && admin ? btn('Open gradebook', { small: true, href: classHref(t.cls) }) : null,
+        h('span', { class: 'row' },
           editBtn(() => editActivity(t, (v) => saveActivity(t.rec, v))),
           admin && !t.cls ? btn('Remove', { small: true, danger: true, onclick: async () => {
             if (!(await confirmBox(`Remove ${t.name}?`, 'Its competitions, participation and awards are removed from this profile.', 'Remove'))) return;
@@ -196,8 +191,8 @@ export async function render(ctx) {
     d.submitted || d.file_path ? tag('Submitted', 'ok') : tag('Not submitted', 'warn'),
     d.submitted || d.file_path
       ? btn('View', { small: true, onclick: () => (d.file_path ? openDocument(d.file_path).catch((e) => toast(e.message, true)) : toast('No file stored for this document yet.', true)) })
-      // Teachers see Upload as a dark (primary) button so missing documents stand out.
-      : canEdit ? h('label', { class: admin ? 'btn s' : 'btn s p upload', style: 'cursor: pointer' }, 'Upload', uploadInput(d)) : h('span', { class: 'muted small' }, 'Not uploaded')];
+      // Upload is a dark (primary) button so missing documents stand out.
+      : canEdit ? h('label', { class: 'btn s p upload', style: 'cursor: pointer' }, 'Upload', uploadInput(d)) : h('span', { class: 'muted small' }, 'Not uploaded')];
 
   mount(ctx.main, h('div', { class: 'stack' },
     backLink('Back to Students', ctx.link('SearchStart')),
@@ -210,7 +205,6 @@ export async function render(ctx) {
       stat(ageOn(s.dob), `Age · DOB ${fmtDMY(s.dob)}`),
       stat(pct(attPct), `Attendance · ${totals.present} / ${totals.days} days`),
       stat(overall === null ? '—' : `${pct(overall)} · ${letterGrade(overall)}`, overall === null ? 'Overall · no marks yet' : `Overall to date · ${scored.length} subject${scored.length === 1 ? '' : 's'}`)),
-    admin ? h('nav', { class: 'row no-print', 'aria-label': 'Sections' }, SECTIONS.map(([k, l]) => h('a', { href: '#' + k, class: 'tag' }, l))) : null,
 
     section('personal', 'Personal & Identity', canEdit ? btn('Edit', { small: true, icon: 'edit', onclick: () => editPersonal(s, grades, reload, !admin) }) : null, kv([
       ['Admission No.', s.admission_no], ['Class', s.grade?.name], ['Roll No.', s.roll_no], ['Repeating class', s.repeating ? 'Yes' : 'No'],
@@ -258,7 +252,7 @@ export async function render(ctx) {
       } }) : null],
     simpleTable(['Document', 'Status', 'File'], docs.map(docRow), { empty: 'No documents listed.' }))));
 
-  if (!admin && ctx.aside) {
+  if (ctx.aside) {
     const links = SECTIONS.map(([k, l]) => h('a', { class: 'side-link', href: '#' + k }, h('span', {}, l)));
     mount(ctx.aside, h('nav', { class: 'side-card side-dark', 'aria-label': 'Sections of this profile' }, h('div', { class: 'side-h' }, 'On this page'), links));
     const mark = (k) => links.forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + k));
