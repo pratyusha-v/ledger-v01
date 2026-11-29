@@ -196,7 +196,8 @@ export async function render(ctx) {
     d.submitted || d.file_path ? tag('Submitted', 'ok') : tag('Not submitted', 'warn'),
     d.submitted || d.file_path
       ? btn('View', { small: true, onclick: () => (d.file_path ? openDocument(d.file_path).catch((e) => toast(e.message, true)) : toast('No file stored for this document yet.', true)) })
-      : canEdit ? h('label', { class: 'btn s', style: 'cursor: pointer' }, 'Upload', uploadInput(d)) : h('span', { class: 'muted small' }, 'Not uploaded')];
+      // Teachers see Upload as a dark (primary) button so missing documents stand out.
+      : canEdit ? h('label', { class: admin ? 'btn s' : 'btn s p upload', style: 'cursor: pointer' }, 'Upload', uploadInput(d)) : h('span', { class: 'muted small' }, 'Not uploaded')];
 
   mount(ctx.main, h('div', { class: 'stack' },
     backLink('Back to Students', ctx.link('SearchStart')),
@@ -262,12 +263,19 @@ export async function render(ctx) {
     mount(ctx.aside, h('nav', { class: 'side-card side-dark', 'aria-label': 'Sections of this profile' }, h('div', { class: 'side-h' }, 'On this page'), links));
     const mark = (k) => links.forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + k));
     const seen = new Map();
-    const io = new IntersectionObserver((es) => {
-      es.forEach((e) => seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null));
+    // The section nearest the top is current; at the very bottom the last section
+    // can't reach the top, so it's marked then.
+    const update = () => {
+      if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) { mark(SECTIONS.at(-1)[0]); return; }
       const top = [...seen].filter(([, v]) => v !== null).sort((a, b) => a[1] - b[1])[0];
       if (top) mark(top[0]);
+    };
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null));
+      update();
     }, { rootMargin: '-10% 0px -55% 0px' });
     SECTIONS.forEach(([k]) => { const el = document.getElementById(k); if (el) io.observe(el); });
+    addEventListener('scroll', update, { passive: true });
     mark(SECTIONS[0][0]);
   }
   if (academic.length) drawSubject(academic[0].id);
