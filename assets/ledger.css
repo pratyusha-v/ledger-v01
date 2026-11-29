@@ -1101,3 +1101,11 @@ html:has(body.teacher) { scroll-behavior: smooth; }
 /* Student documents: Upload is a dark navy button. */
 body.teacher .btn.s.p.upload { background: var(--t-navy, #1F2350) !important; border-color: var(--t-navy, #1F2350) !important; color: var(--white) !important; }
 body.teacher .btn.s.p.upload:hover { background: var(--t-blue-deep, #1E46A3) !important; border-color: var(--t-blue-deep, #1E46A3) !important; }
+
+/* ---------- Teacher pages: more room beside the sidebar and at the right edge ---------- */
+@media (min-width: 901px) {
+  body.teacher main { padding-left: 56px !important; padding-right: 56px !important; }
+  body.teacher aside { margin-left: 56px; }
+  /* Beside a class column, the page keeps its usual gap to that column. */
+  body.teacher aside:not(:empty) ~ main { padding-left: 32px !important; }
+}
