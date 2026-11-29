@@ -1069,3 +1069,21 @@ body.teacher .card-dark .btn:hover { background: rgba(255, 255, 255, 0.1) !impor
 
 /* More room between the class column and the page beside it. */
 body.teacher aside { margin-right: 16px; }
+
+/* Dropdown arrow: larger and clearer, especially on the dark search panels. */
+.combo-caret { right: 8px; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 6px; color: var(--ink); }
+.combo-caret svg { width: 18px; height: 18px; stroke-width: 2.6; }
+.card-dark .combo-caret { color: var(--white); background: rgba(255, 255, 255, 0.14); }
+.combo:focus-within .combo-caret svg { transform: rotate(180deg); }
+
+/* Dark search panels: text boxes, check boxes and the main button. */
+.card-dark .in:not(.combo-in) { background: rgba(255, 255, 255, 0.08) !important; border-color: rgba(255, 255, 255, 0.2) !important; color: var(--white) !important; }
+.card-dark .in::placeholder { color: rgba(255, 255, 255, 0.55) !important; font-style: normal; }
+.card-dark .ck { color: var(--white); text-transform: none; letter-spacing: 0; }
+body.teacher .card-dark .btn.p { background: var(--white) !important; border-color: var(--white) !important; color: var(--t-navy, #1F2350) !important; }
+body.teacher .card-dark .btn.p:hover { background: var(--t-blue-light, #E7EEFC) !important; }
+/* The arrow always takes its box's colour (overrides the general icon stroke rule). */
+.combo-caret svg, .combo-caret svg path { stroke: currentColor !important; stroke-width: 2.6 !important; }
+.combo-list { color: var(--ink); }
+.combo-caret svg, .combo-caret svg path { color: inherit !important; stroke: var(--ink) !important; }
+.card-dark .combo-caret svg, .card-dark .combo-caret svg path { stroke: var(--white) !important; }

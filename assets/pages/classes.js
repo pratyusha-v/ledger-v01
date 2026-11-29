@@ -66,13 +66,15 @@ async function browse(ctx) {
   };
   [gradeSel, subjIn, teachIn].forEach((el) => el.addEventListener('input', draw));
   const clear = btn('Clear', { onclick: () => { gradeSel.set(''); subjIn.set(''); teachIn.set(''); draw(); } });
+  // The list already updates as you type; Search applies the boxes and jumps to the results.
+  const search = btn('Search', { primary: true, icon: 'search', onclick: () => { draw(); results.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 
   mount(ctx.main, h('div', { class: 'stack' },
     ctx.isAdmin ? pageHead('Classes & Grades', `Every class in the school this year (${current.name}). Open a subject to see its gradebook, tests and marks.`)
       : pageHead('All Subjects', `Records for the current school year (${current.name}) only. You can view marks for every subject, and edit them only for subjects you teach.`),
     h('section', { class: 'card' + (ctx.isAdmin ? '' : ' card-dark') }, h('div', { class: 'sh' }, 'Search'),
       h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 20px; align-items: end' },
-        field('Grade', gradeSel), field('Subject', subjIn), field('Teacher', teachIn), h('div', { class: 'row' }, clear))),
+        field('Grade', gradeSel), field('Subject', subjIn), field('Teacher', teachIn), h('div', { class: 'row' }, clear, search))),
     results));
   draw();
 }

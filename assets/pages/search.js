@@ -1,5 +1,5 @@
 // Student search with filters; results link to Student Profile.
-import { db, must, h, mount, params, go, redirect, getGrades, getSubjects, getClasses, getSettings, getCurrentYear, subjectResult, letterGrade,
+import { db, must, h, mount, params, go, getGrades, getSubjects, getClasses, getSettings, getCurrentYear, subjectResult, letterGrade,
   pct, btn, table, pageHead, emptyState, studentName, input, select, combo, field, checkbox, downloadCSV } from '../lib.js';
 
 const FIELDS = [['all', 'All fields'], ['name', 'Name'], ['adm', 'Admission no.'], ['apaar', 'APAAR ID'], ['pen', 'PEN']];
@@ -10,15 +10,36 @@ export async function render(ctx) {
   const res = params.getAll('res');
   const flags = params.getAll('flag');
   const filtered = ['q', 'grade', 'subject'].some((k) => p[k]) || res.length || flags.length || p.former;
-  // Admins see every current student until they search or filter.
-  const hasQuery = filtered || ctx.isAdmin;
   const title = 'Students';
   const resultsPage = ctx.link('Search').split('?')[0];
-  if (!ctx.isAdmin && hasQuery && ctx.page.endsWith('SearchStart')) return redirect(resultsPage + location.search);
-  if (!ctx.isAdmin && !hasQuery && ctx.page.endsWith('Search') && !ctx.page.endsWith('SearchStart')) return redirect(ctx.link('SearchStart'));
+  // Teachers get the All Subjects layout: every current student listed, narrowed by a
+  // dark search panel above the table (no side column). Admins keep the side filters.
+  const teacher = !ctx.isAdmin;
+  const hasQuery = filtered || ctx.isAdmin || teacher;
+  if (teacher) ctx.aside?.remove();
+  let panel = null;
+  if (teacher) {
+    const form = h('form', { action: resultsPage, method: 'get', class: 'card card-dark', role: 'search', 'aria-label': 'Search students' });
+    // Picking from a dropdown searches straight away; the text box searches on Enter or Search.
+    const now = () => form.requestSubmit();
+    const box = input({ name: 'q', value: p.q || '', placeholder: 'Name, admission no., APAAR ID or PEN', 'aria-label': 'Search students', type: 'search' });
+    mount(form, h('div', { class: 'sh' }, 'Search'),
+      h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px 20px; align-items: end' },
+        field('Student', box, { style: 'grid-column: span 2' }),
+        field('Search in', combo(FIELDS, { value: p.in || 'all', name: 'in', label: 'Search in', onPick: now })),
+        field('Grade', combo([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], { value: p.grade || '', name: 'grade', label: 'Grade', onPick: now })),
+        field('Subject', combo([['', 'All subjects'], ...subjects.map((x) => [x.id, x.name])], { value: p.subject || '', name: 'subject', label: 'Subject', onPick: now })),
+        field('Residence', combo([['', 'Everyone'], ['Hostler', 'Hostlers'], ['Day scholar', 'Day scholars']], { value: res[0] || '', name: 'res', label: 'Residence', onPick: now })),
+        h('div', { class: 'row', style: 'justify-content: space-between; grid-column: span 2' },
+          checkbox('Pending documents only', flags.includes('docs'), { name: 'flag', value: 'docs', onchange: now }),
+          h('div', { class: 'row' }, btn('Clear', { href: ctx.link('SearchStart') }), btn('Search', { type: 'submit', primary: true, icon: 'search' })))));
+    // Empty boxes stay out of the address.
+    form.addEventListener('formdata', (e) => { for (const [k, v] of [...e.formData]) if (!v || (k === 'in' && v === 'all')) e.formData.delete(k); });
+    panel = form;
+  }
 
-  // Side column filters.
-  if (ctx.aside) {
+  // Side column filters (admins).
+  if (ctx.aside && !teacher) {
     const form = h('form', { action: resultsPage, method: 'get', style: 'display: flex; flex-direction: column; gap: 18px' },
       p.q ? h('input', { type: 'hidden', name: 'q', value: p.q }) : null,
       p.in ? h('input', { type: 'hidden', name: 'in', value: p.in }) : null,
@@ -41,7 +62,7 @@ export async function render(ctx) {
   const actions = ctx.isAdmin ? [btn('Export View', { icon: 'download', onclick: () => exportRows() })] : [];
   let exportRows = () => {};
 
-  if (!hasQuery) {
+  if (!hasQuery && !teacher) {
     mount(ctx.main, h('div', { class: 'stack' }, pageHead(title, null, actions), bar,
       emptyState('Start searching for a student', 'Type in the search box, or choose filters on the left. Results will show up here.',
         h('div', { class: 'grid3', style: 'text-align: left; max-width: 640px' },
@@ -112,9 +133,12 @@ export async function render(ctx) {
     style: 'width: auto; height: 32px', onchange: (e) => { const u = new URLSearchParams(location.search); u.set('sort', e.target.value); go(resultsPage + '?' + u); },
   });
 
-  mount(ctx.main, h('div', { class: 'stack' }, pageHead(title, null, actions), bar,
+  const head = teacher
+    ? [pageHead(title, `Every current student in the school (${year.name}). Search by name or ID, or narrow the list by grade, subject or residence. Click a name to open the student’s profile.`), panel]
+    : [pageHead(title, null, actions), bar];
+  mount(ctx.main, h('div', { class: 'stack' }, head,
     h('div', { class: 'spread', style: 'align-items: center' },
-      h('div', { class: 'row' }, h('b', {}, ctx.isAdmin && !filtered ? `${rows.length} current student${rows.length === 1 ? '' : 's'}` : `${rows.length} result${rows.length === 1 ? '' : 's'}`), chips.map((c) => h('span', { class: 'tag' }, c)),
+      h('div', { class: 'row' }, h('b', {}, (ctx.isAdmin || teacher) && !filtered ? `${rows.length} current student${rows.length === 1 ? '' : 's'}` : `${rows.length} result${rows.length === 1 ? '' : 's'}`), chips.map((c) => h('span', { class: 'tag' }, c)),
         chips.length ? h('a', { href: ctx.link('SearchStart'), class: 'small', 'aria-label': 'Clear search' }, 'Clear') : null),
       h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Sort by'), sortSel)),
     table(ctx.isAdmin ? [
