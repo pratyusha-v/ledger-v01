@@ -15,28 +15,9 @@ async function pickClassId(ctx) {
   return (own || (ctx.isAdmin ? classes[0] : null))?.id || null;
 }
 
-// Teacher view extras: tinted initials and how the class spreads across the
-// school's grading scale.
+// Teacher view extra: tinted initials beside student names.
 const tint = (text) => 'g' + ([...String(text)].reduce((a, c) => a + c.charCodeAt(0), 0) % 7);
 export const avatar = (name) => h('span', { class: 'av ' + tint(name), 'aria-hidden': 'true' }, initials(name));
-
-// Bands from School Settings' grading scale ("90–100%" and so on); anyone under the
-// lowest band is below it. Students with no marks yet aren't counted.
-function distribution(gb, scale) {
-  const bands = scale.map((g) => { const m = /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*%/.exec(g.meaning || ''); return m && { label: g.grade, min: Number(m[1]), range: `${m[1]}–${m[2]}%` }; })
-    .filter(Boolean).sort((a, b) => b.min - a.min);
-  const scored = gb.rows.filter((r) => r.adjusted !== null);
-  if (!bands.length || !scored.length || !gb.totalWeight) return null;
-  const pctOf = (r) => (r.adjusted / gb.totalWeight) * 100;
-  const floor = bands.at(-1).min;
-  const groups = [...bands.map((b, i) => ({ ...b, n: scored.filter((r) => pctOf(r) >= b.min && (i === 0 || pctOf(r) < bands[i - 1].min)).length })),
-    { label: `Below ${bands.at(-1).label}`, range: `under ${floor}%`, n: scored.filter((r) => pctOf(r) < floor).length }];
-  return h('section', { class: 'dist', 'aria-label': 'Grade distribution' },
-    h('div', { class: 'dist-head' }, h('b', {}, 'Grade distribution'), h('span', {}, `Adjusted marks as a percentage, using the school’s grading scale · ${scored.length} student${scored.length === 1 ? '' : 's'} with marks`)),
-    h('div', { class: 'dist-bar' }, groups.map((g, i) => h('div', {
-      class: `b${i < groups.length - 1 ? Math.min(i, 3) : 4}${g.n ? '' : ' zero'}`, style: `flex: ${Math.max(g.n, 0.6)} 1 0`,
-    }, h('b', {}, `${g.label} · ${g.n}`), `${g.range} · ${Math.round((g.n / scored.length) * 100)}%`))));
-}
 
 // The class stats as a condensed list, for the teacher's class column.
 export async function classStatsList(cls) {
@@ -57,11 +38,10 @@ export async function classStatsList(cls) {
 // The gradebook table on its own, reused by the All Classes search page.
 export async function gradebookSection(ctx, cls, { compact = false } = {}) {
   const teacher = !ctx.isAdmin;
-  const [roster, evals, settings, scale] = await Promise.all([
+  const [roster, evals, settings] = await Promise.all([
     getRoster(cls.id),
     db.from('evaluations').select('*').eq('class_id', cls.id).order('held_on', { nullsFirst: false }).order('id').then(must),
     getSettings(),
-    teacher ? db.from('grading_scale').select('*').order('position').then(must) : [],
   ]);
   const marks = evals.length ? must(await db.from('marks').select('*').in('evaluation_id', evals.map((e) => e.id))) : [];
   const gb = gradebook(evals, roster, marks, settings);
@@ -106,12 +86,17 @@ export async function gradebookSection(ctx, cls, { compact = false } = {}) {
     h('td', { class: 'sum first' }, h('span', { class: 'big' }, n1(r.raw)), h('span', { class: 'pct' }, pct(r.rawPct))),
     h('td', { class: teacher ? 'sum adj' : 'sum' }, h('span', { class: 'big' }, n1(r.adjusted)))));
 
-  const legend = h('div', { class: 'row small muted' }, h('span', { class: 'ab' }, 'Ab'), ' = Absent · – = not entered', evals.length ? ' · Click a test name to see its details' + (editable ? ' and enter marks' : '') : '');
+  const testHint = evals.length ? 'Click a test name to see its details' + (editable ? ' and enter marks' : '') : '';
+  const legend = teacher
+    ? h('div', { class: 'gb-key small muted' },
+      h('div', { class: 'row', style: 'gap: 6px' }, h('b', { class: 'key-label' }, 'Key:'), h('span', { class: 'ab' }, 'Ab'), '= Absent · – = not entered'),
+      h('div', {}, [testHint, 'Click on a name to see the student profile.'].filter(Boolean).join('. ').replace('..', '.')))
+    : h('div', { class: 'row small muted' }, h('span', { class: 'ab' }, 'Ab'), ' = Absent · – = not entered', testHint ? ' · ' + testHint : '');
   return h('div', { class: 'stack' },
     compact ? null : stats,
     legend,
     evals.length
-      ? [h('div', { style: 'overflow-x: auto' }, h('table', { class: teacher ? 'tbl frozen' : 'tbl' }, h('thead', {}, head), h('tbody', {}, body))), teacher && !compact ? distribution(gb, scale) : null]
+      ? h('div', { style: 'overflow-x: auto', class: teacher ? 'gb-scroll' : null }, h('table', { class: teacher ? 'tbl frozen' : 'tbl' }, h('thead', {}, head), h('tbody', {}, body)))
       : emptyState('No tests yet', editable ? 'Add the first test to start the gradebook.' : 'Tests appear here once the class teacher adds them.',
         editable ? btn('Add Test', { primary: true, icon: 'plus', href: ctx.link(addTestPage(cls), { class: cls.id }) }) : null));
 }
