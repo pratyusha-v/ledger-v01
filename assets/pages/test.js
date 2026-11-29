@@ -32,13 +32,15 @@ export function statsCard(s, max, count) {
 export async function render(ctx) {
   const id = Number(param('test'));
   const test = id ? must(await db.from('evaluations').select('*').eq('id', id).maybeSingle()) : null;
-  if (!test) { await classSidebar(ctx, {}); mount(ctx.main, emptyState('Test not found', 'Open a test from a class gradebook.', btn('My Classes', { href: ctx.link('Main') }))); return; }
+  // Teachers see test pages full width, without the class column.
+  const sidebar = (opts) => (ctx.isAdmin ? classSidebar(ctx, opts) : ctx.aside?.remove());
+  if (!test) { await sidebar({}); mount(ctx.main, emptyState('Test not found', 'Open a test from a class gradebook.', btn('My Classes', { href: ctx.link('Main') }))); return; }
   const cls = await getClass(test.class_id);
   // A test in someone else's class sits under All Classes for a teacher.
   const ownClass = ctx.isAdmin || cls.teacher_id === ctx.me.id;
   setParents([[className(cls), ctx.link(ownClass ? 'Main' : 'AllClasses', { class: cls.id })]], ownClass ? undefined : 'all');
   const editable = (ctx.isAdmin || cls.teacher_id === ctx.me.id) && !cls.year?.closed;
-  await classSidebar(ctx, { classId: cls.id, browse: !ctx.isAdmin && cls.teacher_id !== ctx.me.id });
+  await sidebar({ classId: cls.id, browse: !ctx.isAdmin && cls.teacher_id !== ctx.me.id });
 
   const [roster, marks] = await Promise.all([getRoster(cls.id), db.from('marks').select('*').eq('evaluation_id', id).then(must)]);
   const byStudent = new Map(marks.map((m) => [m.student_id, m]));
