@@ -172,6 +172,7 @@ const ICONS = {
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
 };
 export function icon(name, size = 15) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -339,6 +340,37 @@ export function confirmBox(title, text, submit = 'Confirm', danger = true) {
     let ok = false;
     const dlg = modal(title, h('p', { style: 'margin: 0; line-height: 1.5' }, text), { submit, danger, onSubmit: () => { ok = true; } });
     dlg.addEventListener('close', () => resolve(ok));
+  });
+}
+
+// A Ledger pop-up (not the browser's) with an icon, a message and one button.
+// Resolves when it's closed.
+export function notice(title, text, { iconName = 'check', tone = 'ok', okLabel = 'OK' } = {}) {
+  return new Promise((resolve) => {
+    const ok = btn(okLabel, { primary: true, onclick: () => dlg.close() });
+    const dlg = h('dialog', { class: 'modal pop', 'aria-labelledby': 'pop-title' }, h('div', { class: 'pop-body' },
+      h('span', { class: 'pop-icon ' + tone }, icon(iconName, 30)), h('h2', { id: 'pop-title' }, title), text ? h('p', {}, text) : null,
+      h('div', { class: 'actions' }, ok)));
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(); });
+    document.body.append(dlg);
+    dlg.showModal();
+    ok.focus();
+  });
+}
+
+// A yes/no question where No is the highlighted, focused default. Resolves true only for Yes.
+export function askNo(title, text, yesLabel = 'Yes') {
+  return new Promise((resolve) => {
+    let yes = false;
+    const no = btn('No', { primary: true, onclick: () => dlg.close() });
+    const yesBtn = btn(yesLabel, { onclick: () => { yes = true; dlg.close(); } });
+    const dlg = h('dialog', { class: 'modal pop', 'aria-labelledby': 'pop-title' }, h('div', { class: 'pop-body' },
+      h('span', { class: 'pop-icon warn' }, icon('alert', 30)), h('h2', { id: 'pop-title' }, title), text ? h('p', {}, text) : null,
+      h('div', { class: 'actions' }, yesBtn, no)));
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(yes); });
+    document.body.append(dlg);
+    dlg.showModal();
+    no.focus();
   });
 }
 

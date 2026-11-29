@@ -1014,3 +1014,29 @@ body.teacher aside .side-dark a[aria-current] > span { color: var(--white); }
 
 /* Attendance picker with the statuses written out. */
 .seg.words span { width: auto; padding: 0 14px; }
+
+/* ---------- Ledger pop-ups (notice / askNo): icon, message, centred buttons ---------- */
+dialog.modal.pop { width: min(400px, calc(100vw - 32px)); border: none; border-radius: 20px; }
+.pop-body { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 28px 24px; text-align: center; }
+.pop-body h2 { margin: 4px 0 0; font-size: 19px; }
+.pop-body p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.pop-body .actions { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+.pop-body .actions .btn { min-width: 110px; }
+.pop-icon { width: 60px; height: 60px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.pop-icon.ok { background: var(--t-teal-light, #DDF3F0); color: var(--t-teal, #1F8F86); }
+.pop-icon.warn { background: var(--saffron-light); color: var(--saffron-deep); }
+dialog.modal.pop[open] { animation: pop-in .16s ease-out; }
+@keyframes pop-in { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Test form: stats as a thin ribbon above the marks ---------- */
+.ribbon { display: flex; flex-wrap: nowrap; align-items: stretch; background: var(--white); border-radius: 14px; border: 1px solid rgba(46, 36, 48, 0.05); box-shadow: var(--t-card-shadow); padding: 10px 6px; }
+.ribbon .rb { flex: 1 1 0; display: flex; flex-direction: column; gap: 1px; padding: 2px 14px; border-left: 1px solid var(--hairline); min-width: 0; }
+.ribbon .rb:first-child { border-left: none; }
+.ribbon .rb b { font-size: 12.5px; color: var(--ink); }
+.ribbon .rb .v { font-size: 19px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.ribbon .rb small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ribbon .blue .v { color: var(--t-blue-deep, #1E46A3); }
+.ribbon .teal .v { color: var(--t-teal, #1F8F86); }
+.ribbon .rose .v { color: var(--t-rose, #C2416B); }
+.ribbon .amber .v { color: #9A5B00; }
+@media (max-width: 640px) { .ribbon { flex-wrap: wrap; } .ribbon .rb { flex-basis: 45%; border-left: none; padding: 6px 12px; } }
