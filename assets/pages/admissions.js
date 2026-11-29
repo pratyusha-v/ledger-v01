@@ -46,14 +46,17 @@ const GROUPS = [
 function sideColumn(ctx, view, counts) {
   let aside = ctx.aside;
   if (!aside) {
-    aside = h('aside', { 'aria-label': 'Applications', style: 'width: 232px;flex-shrink: 0;background: #FFFFFF;border-right: 1px solid #E6E2DE;padding: 20px 14px;box-sizing: border-box;display: flex;flex-direction: column;gap: 14px' });
-    ctx.main.before(aside);
+    // Side column and page content sit in one row, as on the class pages.
+    aside = h('aside', { 'aria-label': 'Applications', class: 'side-narrow' });
+    const row = h('div', { class: 'side-row-wrap' });
+    ctx.main.before(row);
+    row.append(aside, ctx.main);
     ctx.aside = aside;
   }
   mount(aside, h('div', { class: 'side-card side-dark' },
-    h('a', { class: 'side-link', href: 'AdminAdmissions.html', 'aria-current': view ? undefined : 'true' }, h('span', {}, 'Overview')),
+    h('a', { class: 'side-link side-row', href: 'AdminAdmissions.html', 'aria-current': view ? undefined : 'true' }, h('span', {}, 'Overview')),
     GROUPS.map(([label, items]) => [h('div', { class: 'side-sep' }), h('div', { class: 'side-h' }, label),
-      items.map(([k, l]) => h('a', { class: 'side-link', href: `AdminAdmissions.html?view=${k}`, 'aria-current': view === k ? 'true' : undefined },
+      items.map(([k, l]) => h('a', { class: 'side-link side-row', href: `AdminAdmissions.html?view=${k}`, 'aria-current': view === k ? 'true' : undefined },
         h('span', {}, l), h('small', {}, String(counts[k]))))])));
 }
 
