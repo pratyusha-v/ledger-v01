@@ -112,9 +112,9 @@ async function teacher(ctx) {
         h('div', { class: 't-hero-title' }, summary.length > 1 ? sel : h('h2', { style: 'margin: 0; font-size: 20px' }, className(x.c))),
         h('p', { class: 't-hero-sub' }, `${x.roster.length} students · ${x.ev.length} evaluation${x.ev.length === 1 ? '' : 's'}`),
         h('div', { class: 't-rings' },
-          ring(x.gb.avg, x.gb.totalWeight || 100, '', 'Class average', 'adjusted marks'),
+          ring(x.gb.avg, x.gb.totalWeight || 100, 'blue', 'Class average', 'adjusted marks'),
           ring(x.gb.scoredCount ? x.gb.passed : null, x.gb.scoredCount, 'saffron', 'Passed', `pass mark ${x.gb.passMark}%`),
-          ring(x.slotsTotal ? x.entered : null, x.slotsTotal, 'mauve', 'Marks entered', 'of all students × tests')),
+          ring(x.slotsTotal ? x.entered : null, x.slotsTotal, 'teal', 'Marks entered', 'of all students × tests')),
         h('div', { class: 'row' }, btn('Open gradebook', { primary: true, href: ctx.link('Main', { class: x.c.id }) }),
           btn('Add Test', { icon: 'plus', href: ctx.link(x.c.subject?.academic === false ? 'AddExtraTest' : 'AddTest', { class: x.c.id }) }))),
       h('div', { class: 't-recent' }, h('h3', {}, 'Latest tests'),
@@ -123,10 +123,11 @@ async function teacher(ctx) {
   };
   if (summary.length) drawHero(summary.some((s) => s.c.id === pick) ? pick : summary[0].c.id);
 
-  const classCards = summary.map(({ c, roster, ev, gb, entered, slotsTotal }) => {
+  const TONES = ['blue', '', 'teal', 'rose', 'mauve'];
+  const classCards = summary.map(({ c, roster, ev, gb, entered, slotsTotal }, i) => {
     const done = slotsTotal ? Math.round((entered / slotsTotal) * 100) : 0;
     return h('a', { href: ctx.link('Main', { class: c.id }), class: 'card t-class', style: 'text-decoration: none; color: inherit' },
-      h('div', { class: 't-class-top' }, h('span', { class: 'ic-tile' + (c.subject?.academic === false ? ' mauve' : '') }, icon('book', 20)),
+      h('div', { class: 't-class-top' }, h('span', { class: 'ic-tile ' + TONES[i % TONES.length] }, icon('book', 20)),
         h('div', {}, h('b', {}, className(c)), h('small', {}, `${roster.length} students`))),
       h('div', { class: 't-class-stats' },
         h('div', {}, h('b', {}, ev.length), h('span', {}, 'Tests')),

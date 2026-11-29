@@ -856,3 +856,79 @@ body.teacher .in, body.teacher .ta, body.teacher select, body.teacher main input
   .t-top, .t-hero { grid-template-columns: minmax(0, 1fr); }
 }
 @media print { .tside { display: none !important; } body.teacher > div:first-child { padding-left: 0; } }
+
+/* ---------- Teacher accents, buttons, tables and icons (from the UI references) ---------- */
+body.teacher {
+  --t-blue: #2F62D0; --t-blue-light: #E7EEFC; --t-blue-deep: #1E46A3;
+  --t-teal: #1F8F86; --t-teal-light: #DDF3F0;
+  --t-rose: #C2416B; --t-rose-light: #FCE7EE;
+  --t-navy: #1F2350;
+}
+/* Accent tiles and rings */
+.ic-tile.blue { background: var(--t-blue-light); color: var(--t-blue); }
+.ic-tile.teal { background: var(--t-teal-light); color: var(--t-teal); }
+.ic-tile.rose { background: var(--t-rose-light); color: var(--t-rose); }
+.ring.blue .val { stroke: var(--t-blue); }
+.ring.teal .val { stroke: var(--t-teal); }
+.ring.blue .track, .ring.teal .track { stroke: #ECEAF1; }
+body.teacher .t-bar i { background: linear-gradient(90deg, var(--t-blue), #5B86E5); }
+body.teacher .tside .site-nav a[aria-current] svg { color: var(--t-blue); }
+body.teacher .stat:first-child { background: var(--t-blue-light) !important; border-color: #CFDCF8 !important; }
+
+/* Buttons: rounded rectangles. Primary is filled navy, secondary outlined, small ones tinted. */
+body.teacher .btn { border-radius: 10px !important; height: 42px; padding: 0 18px !important; border: 1.5px solid var(--t-navy) !important; color: var(--t-navy) !important; background: var(--white) !important; }
+body.teacher .btn:hover { background: var(--t-blue-light) !important; border-color: var(--t-blue) !important; color: var(--t-blue-deep) !important; }
+body.teacher .btn.p { background: var(--t-navy) !important; border-color: var(--t-navy) !important; color: var(--white) !important; }
+body.teacher .btn.p:hover { background: var(--t-blue-deep) !important; border-color: var(--t-blue-deep) !important; color: var(--white) !important; box-shadow: 0 6px 16px rgba(31, 35, 80, 0.25); }
+body.teacher .btn.s { height: 34px; border-radius: 8px !important; font-size: 13px; padding: 0 12px !important; }
+body.teacher .btn.s.p { background: var(--t-blue) !important; border-color: var(--t-blue) !important; }
+body.teacher .btn.danger { color: var(--debit) !important; border-color: #F0B9B4 !important; background: #FDECEA !important; }
+body.teacher .btn svg { stroke-width: 2.2; }
+body.teacher main button:not(.btn):not([class*="tab"]):not([role="tab"]):not(.raw):not(.slot):not(.tchip-body):not(.tchip-x):not(.linkbtn) { border-radius: 10px !important; }
+
+/* Links and test names in blue */
+body.teacher main a:not([class]):not([style*="color"]):not([aria-current]),
+body.teacher .nm, body.teacher .evl, body.teacher .back, body.teacher .tt a, body.teacher .crumbs a {
+  color: var(--t-blue) !important; text-decoration-color: rgba(47, 98, 208, 0.3) !important;
+}
+body.teacher .nm { color: var(--ink) !important; text-decoration: none !important; font-weight: 700; }
+body.teacher .nm:hover { color: var(--t-blue) !important; }
+
+/* Tables: small uppercase headers, roomy rows, soft row dividers, blue hover */
+body.teacher .tbl thead th { color: var(--stone); font-size: 12px; }
+body.teacher .tbl thead th .evl { font-size: 13px; text-transform: none; }
+body.teacher .tbl .name, body.teacher .tbl thead .name { text-transform: uppercase; letter-spacing: 0.06em; }
+body.teacher .tbl tbody .name { text-transform: none; letter-spacing: 0; }
+body.teacher .tbl th, body.teacher .tbl td { border-right-color: #F1EEF3 !important; border-bottom-color: #F1EEF3 !important; }
+body.teacher .tt th, body.teacher .tt td { border-bottom-color: #F1EEF3 !important; height: 54px; }
+body.teacher .tt thead th { height: 44px; }
+body.teacher .tt tbody tr:hover > *, body.teacher .tbl tbody tr:hover > *:not(.gap) { background: #F6F8FE !important; }
+body.teacher .tbl thead .sum { background: var(--t-blue-light) !important; color: var(--t-navy) !important; }
+body.teacher .tbl .sum { background: #F8FAFE !important; }
+body.teacher .tbl .sum.first { border-left: 2px solid var(--t-blue) !important; }
+/* Status tags as soft pills */
+body.teacher .tag { border-radius: 999px !important; padding: 3px 10px; }
+body.teacher .tag.ok { background: var(--t-teal-light) !important; color: var(--t-teal) !important; }
+body.teacher .tag:not(.ok):not(.warn):not(.bad):not(.dk):not(.dash) { background: var(--t-blue-light) !important; color: var(--t-blue-deep) !important; }
+
+/* Tabs: blue underline */
+body.teacher .tab.on, body.teacher nav[aria-label]:not([aria-label="Primary"]) a[aria-current] { border-bottom-color: var(--t-blue) !important; color: var(--t-navy) !important; }
+body.teacher .tab span, body.teacher .count { background: var(--t-blue-light) !important; color: var(--t-blue-deep) !important; }
+
+/* Icons: thinner outline strokes, like the references */
+body.teacher .tside svg, body.teacher .ic-tile svg, body.teacher .isearch svg, body.teacher .gsearch svg { stroke-width: 1.75; }
+body.teacher .tside-av, body.teacher .site-avatar { background: linear-gradient(135deg, #FFB25E, var(--saffron)); }
+
+/* Inputs: blue focus */
+body.teacher .in:focus, body.teacher .ta:focus, body.teacher select:focus, body.teacher input:focus, body.teacher .gsearch input:focus {
+  outline: 3px solid rgba(47, 98, 208, 0.18) !important; outline-offset: 0 !important; border-color: var(--t-blue) !important;
+}
+body.teacher :focus-visible { outline-color: var(--t-blue); }
+
+/* Timetable chips and today list pick up the blue accent */
+body.teacher .slot.me { background: var(--t-blue-light); border-color: #CFDCF8; }
+body.teacher .t-day li.now > a, body.teacher .t-day li.now > div { background: var(--t-blue-light); box-shadow: inset 3px 0 0 var(--t-blue); }
+body.teacher .t-day .when b { color: var(--t-navy); }
+body.teacher .t-recent a:hover, body.teacher .t-day li > a:hover { box-shadow: inset 0 0 0 1px var(--t-blue); }
+body.teacher .t-recent a b { color: var(--t-blue); }
+body.teacher .note { background: var(--t-blue-light) !important; border-color: #CFDCF8 !important; }

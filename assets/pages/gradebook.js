@@ -54,10 +54,10 @@ export async function gradebookSection(ctx, cls, { compact = false } = {}) {
   const testHref = (e) => ctx.link('TestDetail', { test: e.id });
 
   const stats = teacher ? h('section', { class: 'kpis', 'aria-label': 'Class stats' },
-    kpi('chart', '', n1(gb.avg), `Class average · adjusted marks (out of ${gb.totalWeight || 100})`),
-    kpi('up', 'green', gb.hi ? n1(gb.hi.adjusted) : '—', `Highest${gb.hi ? ' · ' + studentName(gb.hi.student) : ''}`),
-    kpi('down', 'mauve', gb.lo ? n1(gb.lo.adjusted) : '—', `Lowest${gb.lo ? ' · ' + studentName(gb.lo.student) : ''}`),
-    kpi('check', 'ink', gb.scoredCount ? pct((gb.passed / gb.scoredCount) * 100) : '—', `Pass percentage · ${gb.passed} of ${gb.scoredCount} passed (pass mark ${gb.passMark})`))
+    kpi('chart', 'blue', n1(gb.avg), `Class average · adjusted marks (out of ${gb.totalWeight || 100})`),
+    kpi('up', 'teal', gb.hi ? n1(gb.hi.adjusted) : '—', `Highest${gb.hi ? ' · ' + studentName(gb.hi.student) : ''}`),
+    kpi('down', 'rose', gb.lo ? n1(gb.lo.adjusted) : '—', `Lowest${gb.lo ? ' · ' + studentName(gb.lo.student) : ''}`),
+    kpi('check', '', gb.scoredCount ? pct((gb.passed / gb.scoredCount) * 100) : '—', `Pass percentage · ${gb.passed} of ${gb.scoredCount} passed (pass mark ${gb.passMark})`))
   : h('section', { class: 'stats', 'aria-label': 'Class stats' },
     stat(n1(gb.avg), `Class average · adjusted marks (out of ${gb.totalWeight || 100})`),
     stat(gb.hi ? n1(gb.hi.adjusted) : '—', `Highest${gb.hi ? ' · ' + studentName(gb.hi.student) : ''}`),
