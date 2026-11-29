@@ -248,7 +248,7 @@ export async function render(ctx) {
     section('cocurricular', 'Co-Curricular Activities', editBtn(() => editActivity(null, (v) => saveActivity(null, v)), 'Add activity'), activityBox),
 
     section('documents', 'Documents & Admin', [h('span', { class: 'muted small' }, `Checked by admin in-charge: ${profile.documents_checked || '—'}`),
-      admin ? btn('Add document', { small: true, icon: 'plus', onclick: () => {
+      canEdit ? btn('Add document', { small: true, icon: 'plus', onclick: () => {
         const nm = input({ placeholder: 'e.g. Caste certificate' });
         modal('Add document', field('Document', nm), { submit: 'Add', onSubmit: async () => {
           if (!nm.value.trim()) throw new Error('Name the document.');

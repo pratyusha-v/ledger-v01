@@ -152,13 +152,11 @@ export async function render(ctx) {
       ...(p.former ? [{ label: 'Status', render: (r) => r.status }] : []),
     ] : [
       { label: 'Student', th: true, render: (r) => h('a', { href: ctx.link('Student', { id: r.id }) }, r.full_name) },
-      { label: 'Adm. No.', render: (r) => r.admission_no || '—' },
       { label: 'Grade', render: (r) => r.grade?.name || '—' },
       { label: 'Roll No.', cls: 'num', render: (r) => r.roll_no ?? '—' },
       { label: 'Residential', render: (r) => r.residential || '—' },
       { label: 'Attendance', cls: 'num', render: (r) => pct(attPct.get(r.id)) },
       { label: 'Total %', cls: 'num', render: totalText },
       ...(p.former ? [{ label: 'Status', render: (r) => r.status }] : []),
-      { label: 'Action', render: (r) => btn('View profile', { small: true, href: ctx.link('Student', { id: r.id }) }) },
     ], rows, { empty: 'No students match. Try a shorter name or fewer filters.' })));
 }
