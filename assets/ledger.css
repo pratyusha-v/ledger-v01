@@ -718,7 +718,7 @@ body.teacher .empty { border-radius: var(--t-r) !important; }
 
 /* Class list beside class pages: a floating card instead of a full-height column. */
 body.teacher aside {
-  margin: 28px 0 28px 40px; align-self: flex-start; position: sticky; top: 84px;
+  margin: 28px 0 28px 40px; align-self: flex-start; position: sticky; top: 28px;
   max-height: calc(100vh - 112px); overflow-y: auto;
   border: 1px solid rgba(46, 36, 48, 0.05) !important; border-radius: var(--t-r); box-shadow: var(--t-card-shadow);
   padding: 16px 10px !important;

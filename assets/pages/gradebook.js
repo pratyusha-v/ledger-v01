@@ -92,11 +92,25 @@ export async function gradebookSection(ctx, cls, { compact = false } = {}) {
       h('div', { class: 'row', style: 'gap: 6px' }, h('b', { class: 'key-label' }, 'Key:'), h('span', { class: 'ab' }, 'Ab'), '= Absent · – = not entered'),
       h('div', {}, [testHint, 'Click on a name to see the student profile.'].filter(Boolean).join('. ').replace('..', '.')))
     : h('div', { class: 'row small muted' }, h('span', { class: 'ab' }, 'Ab'), ' = Absent · – = not entered', testHint ? ' · ' + testHint : '');
+  // Teachers can reorder the table: roll number (default), name, or total marks either way.
+  const tbody = h('tbody', {}, body);
+  let tools = legend;
+  if (teacher && evals.length) {
+    const byRoll = (a, b) => (a.r.student.roll_no ?? 999) - (b.r.student.roll_no ?? 999) || studentName(a.r.student).localeCompare(studentName(b.r.student));
+    const byTotal = (dir) => (a, b) => (a.r.raw === null) - (b.r.raw === null) || dir * ((a.r.raw ?? 0) - (b.r.raw ?? 0)) || byRoll(a, b);
+    const ORDERS = { roll: byRoll, name: (a, b) => studentName(a.r.student).localeCompare(studentName(b.r.student)), high: byTotal(-1), low: byTotal(1) };
+    const pairs = gb.rows.map((r, i) => ({ r, tr: body[i] }));
+    const sortSel = select([['roll', 'Roll number'], ['name', 'Name (A–Z)'], ['high', 'Total marks (highest first)'], ['low', 'Total marks (lowest first)']], 'roll', {
+      'aria-label': 'Sort students by', style: 'width: auto; height: 36px',
+      onchange: (e) => tbody.append(...[...pairs].sort(ORDERS[e.target.value]).map((x) => x.tr)),
+    });
+    tools = h('div', { class: 'gb-tools' }, legend, h('label', { class: 'row', style: 'gap: 8px; flex-shrink: 0' }, h('span', { class: 'muted small' }, 'Sort by'), sortSel));
+  }
   return h('div', { class: 'stack' },
     compact ? null : stats,
-    legend,
+    tools,
     evals.length
-      ? h('div', { style: 'overflow-x: auto', class: teacher ? 'gb-scroll' : null }, h('table', { class: teacher ? 'tbl frozen' : 'tbl' }, h('thead', {}, head), h('tbody', {}, body)))
+      ? h('div', { style: 'overflow-x: auto', class: teacher ? 'gb-scroll' : null }, h('table', { class: teacher ? 'tbl frozen' : 'tbl' }, h('thead', {}, head), tbody))
       : emptyState('No tests yet', editable ? 'Add the first test to start the gradebook.' : 'Tests appear here once the class teacher adds them.',
         editable ? btn('Add Test', { primary: true, icon: 'plus', href: ctx.link(addTestPage(cls), { class: cls.id }) }) : null));
 }
