@@ -210,7 +210,7 @@ PAGE = """<!doctype html>
 </style>
 <link rel="stylesheet" href="assets/ledger.css">
 </head>
-<body>
+<body{body_class}>
 {body}
 {script}
 </body>
@@ -253,7 +253,9 @@ def build_page(src):
         assert n == 1, f"no header/nav to replace in {src.name}"
         body = re.sub(r"<main\b(?![^>]*\bid=)", '<main id="main"', body, count=1)
     assert "{{" not in body, f"unrendered template hole in {src.name}"
-    out = PAGE.format(title=title, css=map_stylesheet(css).strip(), body=body,
+    # Teacher pages get the sidebar layout and visual style (body.teacher in ledger.css).
+    teacher = src.name not in KEEP_MAIN and not src.name.startswith("Admin")
+    out = PAGE.format(title=title, css=map_stylesheet(css).strip(), body=body, body_class=' class="teacher"' if teacher else "",
                       script=APP_SCRIPT if src.name.startswith("Admin") else APP_SCRIPT + "\n" + USEBERRY)
     (OUT / src.name.replace(".dc.html", ".html")).write_text(out)
 
@@ -296,7 +298,7 @@ main li a{display:flex;justify-content:space-between;align-items:center;gap:12px
 main li a:hover{border-color:var(--mauve);background:var(--mauve-light)}
 main li a svg{flex-shrink:0;color:var(--stone)}
 @media (max-width:600px){.hub-wrap{padding:0 16px}.hub-hero h1{font-size:32px}}"""
-    (OUT / "index.html").write_text(PAGE.format(title="Ledger prototype", css=css, body=body, script=""))
+    (OUT / "index.html").write_text(PAGE.format(title="Ledger prototype", css=css, body=body, body_class="", script=""))
 
 
 def main():

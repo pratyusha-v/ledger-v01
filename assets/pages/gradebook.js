@@ -2,7 +2,7 @@
 // Editable for the class's teacher and for admins; read-only for everyone else.
 import {
   db, must, h, mount, param, go, redirect, getClass, getCurrentYear, getClasses, getRoster, getSettings, getGrades,
-  className, gradebook, n1, pct, fmtDate, stat, btn, pageHead, emptyState, studentName, select, input, checkbox, modal, toast,
+  className, gradebook, n1, pct, fmtDate, stat, btn, pageHead, emptyState, studentName, select, input, checkbox, modal, toast, icon, initials,
 } from '../lib.js';
 import { classSidebar, classTabs, searchBack } from './common.js';
 
@@ -15,19 +15,50 @@ async function pickClassId(ctx) {
   return (own || (ctx.isAdmin ? classes[0] : null))?.id || null;
 }
 
+// Teacher view extras: tinted initials, stat cards with icons, a student search,
+// and how the class spreads across the school's grading scale.
+const tint = (text) => 'g' + ([...String(text)].reduce((a, c) => a + c.charCodeAt(0), 0) % 7);
+export const avatar = (name) => h('span', { class: 'av ' + tint(name), 'aria-hidden': 'true' }, initials(name));
+const kpi = (iconName, tone, value, label) => h('div', { class: 'kpi' }, h('span', { class: 'ic-tile ' + tone }, icon(iconName, 20)), h('div', {}, h('b', {}, value), h('span', {}, label)));
+
+// Bands from School Settings' grading scale ("90–100%" and so on); anyone under the
+// lowest band is below it. Students with no marks yet aren't counted.
+function distribution(gb, scale) {
+  const bands = scale.map((g) => { const m = /(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)\s*%/.exec(g.meaning || ''); return m && { label: g.grade, min: Number(m[1]), range: `${m[1]}–${m[2]}%` }; })
+    .filter(Boolean).sort((a, b) => b.min - a.min);
+  const scored = gb.rows.filter((r) => r.adjusted !== null);
+  if (!bands.length || !scored.length || !gb.totalWeight) return null;
+  const pctOf = (r) => (r.adjusted / gb.totalWeight) * 100;
+  const floor = bands.at(-1).min;
+  const groups = [...bands.map((b, i) => ({ ...b, n: scored.filter((r) => pctOf(r) >= b.min && (i === 0 || pctOf(r) < bands[i - 1].min)).length })),
+    { label: `Below ${bands.at(-1).label}`, range: `under ${floor}%`, n: scored.filter((r) => pctOf(r) < floor).length }];
+  return h('section', { class: 'dist', 'aria-label': 'Grade distribution' },
+    h('div', { class: 'dist-head' }, h('b', {}, 'Grade distribution'), h('span', {}, `Adjusted marks as a percentage, using the school’s grading scale · ${scored.length} student${scored.length === 1 ? '' : 's'} with marks`)),
+    h('div', { class: 'dist-bar' }, groups.map((g, i) => h('div', {
+      class: `b${i < groups.length - 1 ? Math.min(i, 3) : 4}${g.n ? '' : ' zero'}`, style: `flex: ${Math.max(g.n, 0.6)} 1 0`,
+    }, h('b', {}, `${g.label} · ${g.n}`), `${g.range} · ${Math.round((g.n / scored.length) * 100)}%`))));
+}
+
 // The gradebook table on its own, reused by the All Classes search page.
 export async function gradebookSection(ctx, cls, { compact = false } = {}) {
-  const [roster, evals, settings] = await Promise.all([
+  const teacher = !ctx.isAdmin;
+  const [roster, evals, settings, scale] = await Promise.all([
     getRoster(cls.id),
     db.from('evaluations').select('*').eq('class_id', cls.id).order('held_on', { nullsFirst: false }).order('id').then(must),
     getSettings(),
+    teacher ? db.from('grading_scale').select('*').order('position').then(must) : [],
   ]);
   const marks = evals.length ? must(await db.from('marks').select('*').in('evaluation_id', evals.map((e) => e.id))) : [];
   const gb = gradebook(evals, roster, marks, settings);
   const editable = (ctx.isAdmin || cls.teacher_id === ctx.me.id) && !cls.year?.closed;
   const testHref = (e) => ctx.link('TestDetail', { test: e.id });
 
-  const stats = h('section', { class: 'stats', 'aria-label': 'Class stats' },
+  const stats = teacher ? h('section', { class: 'kpis', 'aria-label': 'Class stats' },
+    kpi('chart', '', n1(gb.avg), `Class average · adjusted marks (out of ${gb.totalWeight || 100})`),
+    kpi('up', 'green', gb.hi ? n1(gb.hi.adjusted) : '—', `Highest${gb.hi ? ' · ' + studentName(gb.hi.student) : ''}`),
+    kpi('down', 'mauve', gb.lo ? n1(gb.lo.adjusted) : '—', `Lowest${gb.lo ? ' · ' + studentName(gb.lo.student) : ''}`),
+    kpi('check', 'ink', gb.scoredCount ? pct((gb.passed / gb.scoredCount) * 100) : '—', `Pass percentage · ${gb.passed} of ${gb.scoredCount} passed (pass mark ${gb.passMark})`))
+  : h('section', { class: 'stats', 'aria-label': 'Class stats' },
     stat(n1(gb.avg), `Class average · adjusted marks (out of ${gb.totalWeight || 100})`),
     stat(gb.hi ? n1(gb.hi.adjusted) : '—', `Highest${gb.hi ? ' · ' + studentName(gb.hi.student) : ''}`),
     stat(gb.lo ? n1(gb.lo.adjusted) : '—', `Lowest${gb.lo ? ' · ' + studentName(gb.lo.student) : ''}`),
@@ -48,18 +79,34 @@ export async function gradebookSection(ctx, cls, { compact = false } = {}) {
     h('th', { class: 'sum', scope: 'col', title: 'Each evaluation is scaled to its weightage: (marks ÷ max marks) × weight, summed across all evaluations.' },
       h('div', {}, 'Adjusted Marks (Weighted)'), h('div', { class: 'sub' }, `Out of ${n1(gb.totalWeight)}`), h('div', { class: 'sub' }, `Sum of weights = ${n1(gb.totalWeight)}%`)));
 
-  const body = gb.rows.map((r) => h('tr', {},
-    h('th', { class: 'name', scope: 'row' }, h('a', { class: 'nm', href: ctx.link('Student', { id: r.student.id }) }, studentName(r.student))),
+  const nameLink = (s) => h('a', { class: 'nm', href: ctx.link('Student', { id: s.id }) }, studentName(s));
+  const body = gb.rows.map((r) => h('tr', { 'data-name': `${studentName(r.student)} ${r.student.full_name || ''}`.toLowerCase() },
+    h('th', { class: 'name', scope: 'row' }, teacher ? h('span', { class: 'who-cell' }, avatar(studentName(r.student)), nameLink(r.student)) : nameLink(r.student)),
     r.cells.map((c) => h('td', {}, c.state === 'absent' ? h('span', { class: 'ab' }, 'Ab') : c.state === 'mark' ? n1(c.value) : h('span', { class: 'muted' }, '–'))),
     h('td', { class: 'gap' }),
     h('td', { class: 'sum first' }, h('span', { class: 'big' }, n1(r.raw)), h('span', { class: 'pct' }, pct(r.rawPct))),
     h('td', { class: 'sum' }, h('span', { class: 'big' }, n1(r.adjusted)))));
 
+  const legend = h('div', { class: 'row small muted' }, h('span', { class: 'ab' }, 'Ab'), ' = Absent · – = not entered', evals.length ? ' · Click a test name to see its details' + (editable ? ' and enter marks' : '') : '');
+  // Teachers can narrow the table to one student by name.
+  let tools = legend;
+  if (teacher && evals.length) {
+    const none = h('p', { class: 'muted small', style: 'margin: 0', hidden: true, role: 'status' });
+    const box = h('input', { class: 'in', type: 'search', placeholder: 'Search for students', 'aria-label': 'Search for students in this class' });
+    box.addEventListener('input', () => {
+      const q = box.value.trim().toLowerCase();
+      let shown = 0;
+      body.forEach((tr) => { const hit = !q || tr.dataset.name.includes(q); tr.hidden = !hit; if (hit) shown++; });
+      none.hidden = shown > 0;
+      none.textContent = `No students match “${box.value.trim()}”.`;
+    });
+    tools = h('div', { class: 'stack', style: 'gap: 8px' }, h('div', { class: 'gb-tools' }, h('label', { class: 'isearch' }, icon('search', 16), box), legend), none);
+  }
   return h('div', { class: 'stack' },
     compact ? null : stats,
-    h('div', { class: 'row small muted' }, h('span', { class: 'ab' }, 'Ab'), ' = Absent · – = not entered', evals.length ? ' · Click a test name to see its details' + (editable ? ' and enter marks' : '') : ''),
+    tools,
     evals.length
-      ? h('div', { style: 'overflow-x: auto' }, h('table', { class: 'tbl' }, h('thead', {}, head), h('tbody', {}, body)))
+      ? [h('div', { style: 'overflow-x: auto' }, h('table', { class: 'tbl' }, h('thead', {}, head), h('tbody', {}, body))), teacher && !compact ? distribution(gb, scale) : null]
       : emptyState('No tests yet', editable ? 'Add the first test to start the gradebook.' : 'Tests appear here once the class teacher adds them.',
         editable ? btn('Add Test', { primary: true, icon: 'plus', href: ctx.link(addTestPage(cls), { class: cls.id }) }) : null));
 }

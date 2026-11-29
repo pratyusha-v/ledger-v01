@@ -201,6 +201,8 @@ function initMenu() {
   const set = (open) => { nav.classList.toggle('open', open); button.setAttribute('aria-expanded', open ? 'true' : 'false'); };
   button.addEventListener('click', () => set(!nav.classList.contains('open')));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav.classList.contains('open')) { set(false); button.focus(); } });
+  // The teacher sidebar slides over the page on phones; a tap outside it closes it.
+  document.addEventListener('click', (e) => { if (nav.classList.contains('open') && !nav.contains(e.target) && !button.contains(e.target)) set(false); });
 }
 
 export function initNav() {

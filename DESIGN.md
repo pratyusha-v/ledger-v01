@@ -63,6 +63,15 @@ Section tabs under the main nav (`nav.js`, admin only):
 
 Detail pages get breadcrumbs (`›` separators, mauve links) and a "Back to {parent}" link. Browser tab titles are `Ledger – {page}` for teachers and `Ledger Admin – {page}` for admins.
 
+### Teacher side (`body.teacher`)
+
+Teacher pages are built with `<body class="teacher">` and use their own layout and finish, defined at the end of `assets/ledger.css`:
+
+- **Sidebar** (`.tside`, 248px, fixed, ink): wordmark, the teacher's avatar, name and role, the main nav as icon rows (the current page is a white pill with a saffron-deep icon), and My Account · Log out at the bottom. On screens 900px and narrower it slides in from the **Menu** button.
+- **Canvas**: `--t-bg` `#F4F1F5` behind white cards with an 18px radius, a faint border and a soft shadow (`--t-card-shadow`). The search box and avatar sit at the top right of the canvas.
+- **Dashboard**: a class-at-a-glance card with a class picker, three progress rings (class average out of the total weight, students passed, marks entered) and the latest tests; a "Today's classes" list from the published timetable (or the next school day's); class cards with tests, average, passed and a marks-entered bar; then the weekly timetable.
+- **Gradebook**: stat cards with icon tiles (`.kpi`), a "Search for students" box that filters rows, tinted initials avatars (`.av`), no zebra stripes, and a **Grade distribution** bar that counts students in each band of the school's grading scale (from `grading_scale.meaning`, e.g. "90–100%"), plus "Below" the lowest band.
+
 ## 3. Colour
 
 All colours are defined at the top of `assets/ledger.css`.

@@ -1,10 +1,65 @@
 // Dashboard: what needs attention today, for a teacher or for the whole school.
 import { db, must, h, mount, getCurrentYear, getClasses, getGrades, getSettings, getPeriods, className, gradebook, isoDate, fmtDate, fmtDMY,
-  greeting, n1, btn, card, stat, pageHead, emptyState, loading, errorBox, readOpened } from '../lib.js';
+  greeting, n1, btn, card, stat, pageHead, emptyState, loading, errorBox, readOpened, select, icon } from '../lib.js';
 import { currentTerm } from './scheduling.js';
 import { scheduleCard } from './schedule.js';
 
 const item = (title, sub, action) => h('div', { class: 'item' }, h('div', { class: 'it' }, h('b', {}, title), h('span', {}, sub)), action);
+
+// ---------- Teacher dashboard: a class at a glance, today's classes, all classes ----------
+
+const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const hhmm = (t) => (t ? t.slice(0, 5) : '');
+
+// A progress ring: value out of max, the label under it.
+function ring(value, max, tone, label, sub) {
+  const r = 50, c = 2 * Math.PI * r;
+  const frac = max > 0 && value !== null ? Math.max(0, Math.min(1, value / max)) : 0;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '116'); svg.setAttribute('height', '116'); svg.setAttribute('viewBox', '0 0 116 116'); svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<circle class="track" cx="58" cy="58" r="${r}" fill="none" stroke-width="10"/>`
+    + `<circle class="val" cx="58" cy="58" r="${r}" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - frac)}"/>`;
+  const shown = value === null ? '—' : n1(value);
+  return h('div', { class: 'ring-item', role: 'img', 'aria-label': `${label}: ${shown} of ${n1(max)}` },
+    h('div', { class: 'ring ' + tone }, svg, h('div', { class: 'ring-num' }, h('b', {}, shown), h('small', {}, '/' + n1(max)))),
+    h('span', {}, label), sub ? h('small', {}, sub) : null);
+}
+
+// This week's published periods for the teacher, for the "Today's classes" card.
+async function weekSlots(ctx, year) {
+  const term = await currentTerm(year);
+  if (!term) return [];
+  const status = must(await db.from('timetable_status').select('published').eq('term_id', term.id).maybeSingle());
+  if (!status?.published) return [];
+  return must(await db.from('timetable_slots').select('day, period_id, grade_id, subject_id, grade:grade_levels(name), subject:subjects(name), room:rooms(name)')
+    .eq('term_id', term.id).eq('teacher_id', ctx.me.id));
+}
+
+async function todayCard(ctx, year, own, settings) {
+  const [slots, periods] = await Promise.all([weekSlots(ctx, year), getPeriods()]);
+  const lastDay = settings.week_days === 'Mon–Fri' ? 5 : 6;
+  const now = new Date();
+  // Today if it has periods, otherwise the next school day that does.
+  let offset = 0, day = now.getDay();
+  for (let i = 0; i < 7; i++) {
+    const d = (now.getDay() + i) % 7;
+    if (d >= 1 && d <= lastDay && slots.some((s) => s.day === d)) { offset = i; day = d; break; }
+    if (i === 6) offset = -1;
+  }
+  const title = offset === 0 ? 'Today’s classes' : offset === 1 ? 'Tomorrow’s classes' : offset > 0 ? `${DAY_LONG[day]}’s classes` : 'Today’s classes';
+  if (offset < 0) return card(title, h('p', { class: 'dash-empty', role: 'status' }, slots.length ? 'No periods this week.' : 'Your timetable appears here once the school office publishes it.'));
+  const clock = hhmm(now.toTimeString());
+  const list = periods.filter((p) => slots.some((s) => s.day === day && s.period_id === p.id)).map((p) => {
+    const s = slots.find((x) => x.day === day && x.period_id === p.id);
+    const c = own.find((x) => x.grade_id === s.grade_id && x.subject_id === s.subject_id);
+    const state = offset !== 0 ? '' : clock >= hhmm(p.ends_at) ? 'done' : clock >= hhmm(p.starts_at) ? 'now' : '';
+    const kids = [h('span', { class: 'when' }, h('b', {}, hhmm(p.starts_at)), h('small', {}, p.name)),
+      h('span', { class: 'what' }, h('b', {}, `${s.grade.name} – ${s.subject.name}`), h('span', {}, [s.room?.name || 'No room', state === 'now' ? 'On now' : `until ${hhmm(p.ends_at)}`].join(' · ')))];
+    return h('li', { class: state }, c ? h('a', { href: ctx.link('Main', { class: c.id }) }, kids) : h('div', {}, kids));
+  });
+  return card(h('span', { class: 'row', style: 'width: 100%; justify-content: space-between' }, title,
+    h('span', { class: 'muted', style: 'font-size: 13px; font-weight: 400' }, offset === 0 ? fmtDMY(isoDate()) : DAY_LONG[day])), h('ul', { class: 't-day' }, list));
+}
 
 async function teacher(ctx) {
   const year = await getCurrentYear();
@@ -33,21 +88,62 @@ async function teacher(ctx) {
     return item(g.name, 'Attendance has been taken today. You’re all set.', h('span', { class: 'tag ok' }, 'Done'));
   }));
 
-  const classCards = own.map((c) => {
+  // Per-class numbers: gradebook maths plus how many marks have been entered.
+  const summary = own.map((c) => {
     const roster = rosterOf(c.id);
     const ev = evals.filter((e) => e.class_id === c.id);
-    const gb = gradebook(ev, roster, marks.filter((m) => ev.some((e) => e.id === m.evaluation_id)), settings);
-    return h('a', { href: ctx.link('Main', { class: c.id }), class: 'card', style: 'text-decoration: none; color: inherit' },
-      h('div', { class: 'sh' }, className(c)),
-      h('div', { class: 'stats' }, stat(roster.length, 'Students'), stat(ev.length, 'Evaluations'), stat(n1(gb.avg), 'Class avg (adjusted)')));
+    const mk = marks.filter((m) => ev.some((e) => e.id === m.evaluation_id));
+    const gb = gradebook(ev, roster, mk, settings);
+    const ids = new Set(roster.map((s) => s.id));
+    const entered = mk.filter((m) => ids.has(m.student_id) && (m.absent || m.marks !== null)).length;
+    return { c, roster, ev, gb, entered, slotsTotal: roster.length * ev.length };
   });
 
-  mount(ctx.main, h('div', { class: 'stack' },
+  // The class at a glance: pick a class, see its rings and latest tests.
+  const pick = (() => { try { return Number(localStorage.getItem('ledger-dash-class')); } catch { return 0; } })();
+  const hero = h('section', { class: 'card t-hero', 'aria-label': 'Class at a glance' });
+  const drawHero = (id) => {
+    const x = summary.find((s) => s.c.id === id) || summary[0];
+    try { localStorage.setItem('ledger-dash-class', String(x.c.id)); } catch { /* storage off */ }
+    const sel = select(summary.map((s) => [s.c.id, className(s.c)]), x.c.id, { 'aria-label': 'Class', onchange: (e) => drawHero(Number(e.target.value)) });
+    const latest = [...x.ev].filter((e) => e.held_on).sort((a, b) => (a.held_on < b.held_on ? 1 : -1)).slice(0, 4);
+    mount(hero,
+      h('div', {},
+        h('div', { class: 't-hero-title' }, summary.length > 1 ? sel : h('h2', { style: 'margin: 0; font-size: 20px' }, className(x.c))),
+        h('p', { class: 't-hero-sub' }, `${x.roster.length} students · ${x.ev.length} evaluation${x.ev.length === 1 ? '' : 's'}`),
+        h('div', { class: 't-rings' },
+          ring(x.gb.avg, x.gb.totalWeight || 100, '', 'Class average', 'adjusted marks'),
+          ring(x.gb.scoredCount ? x.gb.passed : null, x.gb.scoredCount, 'saffron', 'Passed', `pass mark ${x.gb.passMark}%`),
+          ring(x.slotsTotal ? x.entered : null, x.slotsTotal, 'mauve', 'Marks entered', 'of all students × tests')),
+        h('div', { class: 'row' }, btn('Open gradebook', { primary: true, href: ctx.link('Main', { class: x.c.id }) }),
+          btn('Add Test', { icon: 'plus', href: ctx.link(x.c.subject?.academic === false ? 'AddExtraTest' : 'AddTest', { class: x.c.id }) }))),
+      h('div', { class: 't-recent' }, h('h3', {}, 'Latest tests'),
+        latest.length ? latest.map((e) => h('a', { href: ctx.link('TestDetail', { test: e.id }) }, h('b', {}, e.name), h('small', {}, fmtDate(e.held_on))))
+          : h('p', { class: 'muted small', style: 'margin: 0' }, 'No tests yet.')));
+  };
+  if (summary.length) drawHero(summary.some((s) => s.c.id === pick) ? pick : summary[0].c.id);
+
+  const classCards = summary.map(({ c, roster, ev, gb, entered, slotsTotal }) => {
+    const done = slotsTotal ? Math.round((entered / slotsTotal) * 100) : 0;
+    return h('a', { href: ctx.link('Main', { class: c.id }), class: 'card t-class', style: 'text-decoration: none; color: inherit' },
+      h('div', { class: 't-class-top' }, h('span', { class: 'ic-tile' + (c.subject?.academic === false ? ' mauve' : '') }, icon('book', 20)),
+        h('div', {}, h('b', {}, className(c)), h('small', {}, `${roster.length} students`))),
+      h('div', { class: 't-class-stats' },
+        h('div', {}, h('b', {}, ev.length), h('span', {}, 'Tests')),
+        h('div', {}, h('b', {}, n1(gb.avg)), h('span', {}, `Avg / ${n1(gb.totalWeight || 0)}`)),
+        h('div', {}, h('b', {}, gb.scoredCount ? `${gb.passed}/${gb.scoredCount}` : '—'), h('span', {}, 'Passed'))),
+      h('div', { class: 'stack', style: 'gap: 6px' },
+        h('div', { class: 'spread small', style: 'align-items: baseline' }, h('span', { class: 'muted' }, 'Marks entered'), h('b', {}, `${done}%`)),
+        h('div', { class: 't-bar', role: 'img', 'aria-label': `${done}% of marks entered` }, h('i', { style: `width: ${done}%` }))));
+  });
+
+  mount(ctx.main, h('div', { class: 'stack', style: 'gap: 22px' },
     pageHead(`${greeting()}, ${ctx.me.name}`, `Academic Year ${year.name}`),
     attendance.length ? card(`Today’s Attendance · ${fmtDMY(today)}`, h('div', {}, attendance)) : null,
-    await scheduleCard(ctx),
-    h('div', { class: 'spread' }, h('h2', { style: 'margin: 0; font-size: 18px' }, 'My Classes'), h('a', { href: ctx.link('AllClassesStart'), style: 'font-size: 13px' }, 'Browse all classes')),
-    classCards.length ? h('div', { class: 'grid3' }, classCards) : emptyState('No classes assigned', 'The school office assigns classes to teachers.', null, 'users')));
+    summary.length ? h('div', { class: 't-top' }, hero, await todayCard(ctx, year, own, settings)) : await todayCard(ctx, year, own, settings),
+    h('div', { class: 'spread' }, h('h2', { style: 'margin: 0; font-size: 20px' }, 'My Classes'), h('a', { href: ctx.link('AllClassesStart'), style: 'font-size: 13px' }, 'Browse all classes')),
+    classCards.length ? h('div', { class: 't-classes' }, classCards) : emptyState('No classes assigned', 'The school office assigns classes to teachers.', null, 'users'),
+    await scheduleCard(ctx)));
 }
 
 // ---------- Admin dashboard: today's to-dos, today's timetable, recent work ----------
