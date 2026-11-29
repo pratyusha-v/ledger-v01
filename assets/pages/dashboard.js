@@ -6,7 +6,7 @@ import { scheduleCard } from './schedule.js';
 
 const item = (title, sub, action) => h('div', { class: 'item' }, h('div', { class: 'it' }, h('b', {}, title), h('span', {}, sub)), action);
 
-// ---------- Teacher dashboard: a class at a glance, today's classes, all classes ----------
+// ---------- Teacher dashboard: today's attendance, a class at a glance, today's and tomorrow's classes ----------
 
 const DAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const hhmm = (t) => (t ? t.slice(0, 5) : '');
@@ -35,30 +35,35 @@ async function weekSlots(ctx, year) {
     .eq('term_id', term.id).eq('teacher_id', ctx.me.id));
 }
 
+// Today's classes and the next school day's, from the published timetable.
 async function todayCard(ctx, year, own, settings) {
   const [slots, periods] = await Promise.all([weekSlots(ctx, year), getPeriods()]);
   const lastDay = settings.week_days === 'Mon–Fri' ? 5 : 6;
   const now = new Date();
-  // Today if it has periods, otherwise the next school day that does.
-  let offset = 0, day = now.getDay();
-  for (let i = 0; i < 7; i++) {
-    const d = (now.getDay() + i) % 7;
-    if (d >= 1 && d <= lastDay && slots.some((s) => s.day === d)) { offset = i; day = d; break; }
-    if (i === 6) offset = -1;
-  }
-  const title = offset === 0 ? 'Today’s classes' : offset === 1 ? 'Tomorrow’s classes' : offset > 0 ? `${DAY_LONG[day]}’s classes` : 'Today’s classes';
-  if (offset < 0) return card(title, h('p', { class: 'dash-empty', role: 'status' }, slots.length ? 'No periods this week.' : 'Your timetable appears here once the school office publishes it.'));
+  const isSchoolDay = (d) => d >= 1 && d <= lastDay;
   const clock = hhmm(now.toTimeString());
-  const list = periods.filter((p) => slots.some((s) => s.day === day && s.period_id === p.id)).map((p) => {
-    const s = slots.find((x) => x.day === day && x.period_id === p.id);
-    const c = own.find((x) => x.grade_id === s.grade_id && x.subject_id === s.subject_id);
-    const state = offset !== 0 ? '' : clock >= hhmm(p.ends_at) ? 'done' : clock >= hhmm(p.starts_at) ? 'now' : '';
-    const kids = [h('span', { class: 'when' }, h('b', {}, hhmm(p.starts_at)), h('small', {}, p.name)),
-      h('span', { class: 'what' }, h('b', {}, `${s.grade.name} – ${s.subject.name}`), h('span', {}, [s.room?.name || 'No room', state === 'now' ? 'On now' : `until ${hhmm(p.ends_at)}`].join(' · ')))];
-    return h('li', { class: state }, c ? h('a', { href: ctx.link('Main', { class: c.id }) }, kids) : h('div', {}, kids));
-  });
-  return card(h('span', { class: 'row', style: 'width: 100%; justify-content: space-between' }, title,
-    h('span', { class: 'muted', style: 'font-size: 13px; font-weight: 400' }, offset === 0 ? fmtDMY(isoDate()) : DAY_LONG[day])), h('ul', { class: 't-day' }, list));
+  if (!slots.length) return card('Your classes', h('p', { class: 'dash-empty', role: 'status' }, 'Your timetable appears here once the school office publishes it.'));
+  const list = (day, today) => {
+    const rows = periods.filter((p) => slots.some((s) => s.day === day && s.period_id === p.id)).map((p) => {
+      const s = slots.find((x) => x.day === day && x.period_id === p.id);
+      const c = own.find((x) => x.grade_id === s.grade_id && x.subject_id === s.subject_id);
+      const state = !today ? '' : clock >= hhmm(p.ends_at) ? 'done' : clock >= hhmm(p.starts_at) ? 'now' : '';
+      const kids = [h('span', { class: 'when' }, h('b', {}, hhmm(p.starts_at)), h('small', {}, p.name)),
+        h('span', { class: 'what' }, h('b', {}, `${s.grade.name} – ${s.subject.name}`), h('span', {}, [s.room?.name || 'No room', state === 'now' ? 'On now' : `until ${hhmm(p.ends_at)}`].join(' · ')))];
+      return h('li', { class: state }, c ? h('a', { href: ctx.link('Main', { class: c.id }) }, kids) : h('div', {}, kids));
+    });
+    return rows.length ? h('ul', { class: 't-day' }, rows) : h('p', { class: 'dash-empty', role: 'status' }, today ? (isSchoolDay(day) ? 'No classes today.' : 'No school today.') : 'No classes.');
+  };
+  // The next school day after today that has periods (tomorrow on most days).
+  let next = null, ahead = 0;
+  for (let i = 1; i <= 7 && next === null; i++) {
+    const d = (now.getDay() + i) % 7;
+    if (isSchoolDay(d) && slots.some((s) => s.day === d)) { next = d; ahead = i; }
+  }
+  const dayHead = (label, sub) => h('div', { class: 't-day-head' }, h('b', {}, label), h('span', {}, sub));
+  return card('Your classes',
+    dayHead('Today', `${DAY_LONG[now.getDay()]} · ${fmtDMY(isoDate())}`), list(now.getDay(), true),
+    next !== null ? [dayHead(ahead === 1 ? 'Tomorrow' : DAY_LONG[next], ahead === 1 ? DAY_LONG[next] : 'Next school day'), list(next, false)] : null);
 }
 
 async function teacher(ctx) {
@@ -76,17 +81,40 @@ async function teacher(ctx) {
   const marks = evals.length ? must(await db.from('marks').select('evaluation_id, student_id, marks, absent').in('evaluation_id', evals.map((e) => e.id))) : [];
   const rosterOf = (cid) => enrol.filter((e) => e.class_id === cid).map((e) => e.student);
 
-  // Today's attendance for each grade this teacher is class teacher of.
-  const attendance = await Promise.all(homeroom.map(async (g) => {
+  // Today's attendance: a card for every class taught (and any homeroom grade without one).
+  // Class teachers take it; subject teachers can view it.
+  const gradeIds = [...new Set([...own.map((c) => c.grade_id), ...homeroom.map((g) => g.id)])];
+  const counts = new Map(await Promise.all(gradeIds.map(async (gid) => {
     const [{ count: marked }, { count: total }] = await Promise.all([
-      db.from('attendance').select('student_id', { count: 'exact', head: true }).eq('grade_id', g.id).eq('on_date', today),
-      db.from('students').select('id', { count: 'exact', head: true }).eq('grade_id', g.id).eq('status', 'active').not('roll_no', 'is', null),
+      db.from('attendance').select('student_id', { count: 'exact', head: true }).eq('grade_id', gid).eq('on_date', today),
+      db.from('students').select('id', { count: 'exact', head: true }).eq('grade_id', gid).eq('status', 'active').not('roll_no', 'is', null),
     ]);
-    const open = (label) => btn(label, { small: true, primary: true, href: ctx.link('Attendance', { grade: g.id }) });
-    if (!marked) return item(g.name, 'Attendance hasn’t been taken yet today.', open('Take attendance'));
-    if (marked < total) return item(g.name, `Attendance is incomplete: ${marked} of ${total} students marked.`, open('Finish attendance'));
-    return item(g.name, 'Attendance has been taken today. You’re all set.', h('span', { class: 'tag ok' }, 'Done'));
-  }));
+    return [gid, { marked: marked || 0, total: total || 0 }];
+  })));
+  // Sundays (and Saturdays on a Mon–Fri week) aren't school days, so nothing is due.
+  const dow = new Date().getDay();
+  const schoolToday = dow >= 1 && dow <= (settings.week_days === 'Mon–Fri' ? 5 : 6);
+  const attCard = (g, c) => {
+    const mine = g?.class_teacher_id === ctx.me.id;
+    const { marked, total } = counts.get(g.id);
+    const done = total > 0 && marked >= total;
+    const due = mine && !done && schoolToday;
+    const href = mine ? ctx.link('Attendance', { grade: g.id, ...(c ? { class: c.id } : {}) }) : `AttendanceView.html?class=${c.id}`;
+    const status = !schoolToday && !done ? h('span', { class: 'muted' }, 'No school today')
+      : mine
+      ? (done ? h('span', { class: 'att-ok' }, '✓ Attendance taken today') : marked ? h('span', { class: 'att-due' }, `${marked} of ${total} students marked`) : h('span', { class: 'att-due' }, 'Not taken yet today'))
+      : h('span', { class: done ? 'att-ok' : 'muted' }, done ? '✓ Taken today by the class teacher' : 'Not taken yet by the class teacher');
+    return h('div', { class: 'att-card' + (due ? ' due' : '') },
+      h('div', { class: 'att-top' },
+        c ? h('a', { class: 'att-name', href: ctx.link('Main', { class: c.id }) }, className(c)) : h('b', { class: 'att-name' }, g.name),
+        mine ? h('small', { class: 'att-star' }, h('span', { 'aria-hidden': 'true' }, '★ '), 'Class teacher') : null),
+      status,
+      btn(due ? (marked ? 'Finish attendance' : 'Take attendance') : 'View attendance', { small: true, primary: due, href }));
+  };
+  const attendance = [
+    ...own.map((c) => attCard(grades.find((g) => g.id === c.grade_id) || c.grade, c)),
+    ...homeroom.filter((g) => !own.some((c) => c.grade_id === g.id)).map((g) => attCard(g, null)),
+  ];
 
   // Per-class numbers: gradebook maths plus how many marks have been entered.
   const summary = own.map((c) => {
@@ -123,27 +151,11 @@ async function teacher(ctx) {
   };
   if (summary.length) drawHero(summary.some((s) => s.c.id === pick) ? pick : summary[0].c.id);
 
-  const TONES = ['blue', '', 'teal', 'rose', 'mauve'];
-  const classCards = summary.map(({ c, roster, ev, gb, entered, slotsTotal }, i) => {
-    const done = slotsTotal ? Math.round((entered / slotsTotal) * 100) : 0;
-    return h('a', { href: ctx.link('Main', { class: c.id }), class: 'card t-class', style: 'text-decoration: none; color: inherit' },
-      h('div', { class: 't-class-top' }, h('span', { class: 'ic-tile ' + TONES[i % TONES.length] }, icon('book', 20)),
-        h('div', {}, h('b', {}, className(c)), h('small', {}, `${roster.length} students`))),
-      h('div', { class: 't-class-stats' },
-        h('div', {}, h('b', {}, ev.length), h('span', {}, 'Tests')),
-        h('div', {}, h('b', {}, n1(gb.avg)), h('span', {}, `Avg / ${n1(gb.totalWeight || 0)}`)),
-        h('div', {}, h('b', {}, gb.scoredCount ? `${gb.passed}/${gb.scoredCount}` : '—'), h('span', {}, 'Passed'))),
-      h('div', { class: 'stack', style: 'gap: 6px' },
-        h('div', { class: 'spread small', style: 'align-items: baseline' }, h('span', { class: 'muted' }, 'Marks entered'), h('b', {}, `${done}%`)),
-        h('div', { class: 't-bar', role: 'img', 'aria-label': `${done}% of marks entered` }, h('i', { style: `width: ${done}%` }))));
-  });
-
   mount(ctx.main, h('div', { class: 'stack', style: 'gap: 22px' },
-    pageHead(`${greeting()}, ${ctx.me.name}`, `Academic Year ${year.name}`),
-    attendance.length ? card(`Today’s Attendance · ${fmtDMY(today)}`, h('div', {}, attendance)) : null,
-    summary.length ? h('div', { class: 't-top' }, hero, await todayCard(ctx, year, own, settings)) : await todayCard(ctx, year, own, settings),
-    h('div', { class: 'spread' }, h('h2', { style: 'margin: 0; font-size: 20px' }, 'My Classes'), h('a', { href: ctx.link('AllClassesStart'), style: 'font-size: 13px' }, 'Browse all subjects')),
-    classCards.length ? h('div', { class: 't-classes' }, classCards) : emptyState('No classes assigned', 'The school office assigns classes to teachers.', null, 'users'),
+    pageHead(`${greeting()}, ${ctx.me.name}`),
+    attendance.length ? card(`Today’s Attendance · ${fmtDMY(today)}`, h('div', { class: 'att-grid' }, attendance)) : null,
+    summary.length ? h('div', { class: 't-top' }, hero, await todayCard(ctx, year, own, settings))
+      : [emptyState('No classes assigned', 'The school office assigns classes to teachers.', null, 'users'), await todayCard(ctx, year, own, settings)],
     await scheduleCard(ctx)));
 }
 

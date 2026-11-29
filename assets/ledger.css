@@ -1109,3 +1109,22 @@ body.teacher .btn.s.p.upload:hover { background: var(--t-blue-deep, #1E46A3) !im
   /* Beside a class column, the page keeps its usual gap to that column. */
   body.teacher aside:not(:empty) ~ main { padding-left: 32px !important; }
 }
+
+/* ---------- Teacher dashboard: today's attendance cards ---------- */
+.att-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.att-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px; border-radius: 14px; background: #FAF9FC; border: 1px solid var(--hairline); font-size: 13px; }
+.att-card .btn { margin-top: auto; }
+.att-card.due { background: var(--saffron-light); border-color: var(--saffron); box-shadow: inset 4px 0 0 var(--saffron); }
+.att-top { display: flex; flex-direction: column; gap: 2px; }
+.att-name { font-size: 15px; font-weight: 700; color: var(--ink) !important; text-decoration: none; }
+a.att-name:hover { text-decoration: underline; }
+.att-star { font-size: 12px; font-weight: 700; color: #9A5B00; }
+.att-star span { color: var(--saffron); }
+.att-ok { color: var(--t-teal, #1F8F86); font-weight: 700; }
+.att-due { color: var(--saffron-deep); font-weight: 700; }
+
+/* Your classes: today, then the next school day. */
+.t-day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 4px; }
+.t-day-head b { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.t-day-head span { font-size: 12.5px; color: var(--muted); }
+.t-day + .t-day-head, .dash-empty + .t-day-head { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--hairline); }
