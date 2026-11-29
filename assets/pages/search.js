@@ -1,6 +1,6 @@
 // Student search with filters; results link to Student Profile.
 import { db, must, h, mount, params, go, redirect, getGrades, getSubjects, getClasses, getSettings, getCurrentYear, subjectResult, letterGrade,
-  pct, btn, table, pageHead, emptyState, studentName, input, select, field, checkbox, downloadCSV } from '../lib.js';
+  pct, btn, table, pageHead, emptyState, studentName, input, select, combo, field, checkbox, downloadCSV } from '../lib.js';
 
 const FIELDS = [['all', 'All fields'], ['name', 'Name'], ['adm', 'Admission no.'], ['apaar', 'APAAR ID'], ['pen', 'PEN']];
 
@@ -23,8 +23,8 @@ export async function render(ctx) {
       p.q ? h('input', { type: 'hidden', name: 'q', value: p.q }) : null,
       p.in ? h('input', { type: 'hidden', name: 'in', value: p.in }) : null,
       h('div', { class: 'spread', style: 'align-items: baseline' }, h('h2', { style: 'margin: 0; font-size: 15px' }, 'Filters'), h('a', { href: ctx.link('SearchStart'), style: 'font-size: 13px' }, 'Clear all')),
-      field('Grade', select([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], p.grade || '', { name: 'grade' })),
-      field('Subject', select([['', 'All subjects'], ...subjects.map((x) => [x.id, x.name])], p.subject || '', { name: 'subject' })),
+      field('Grade', combo([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], { value: p.grade || '', name: 'grade', label: 'Grade' })),
+      field('Subject', combo([['', 'All subjects'], ...subjects.map((x) => [x.id, x.name])], { value: p.subject || '', name: 'subject', label: 'Subject' })),
       h('fieldset', { class: 'fl', style: 'border: none; margin: 0; padding: 0' }, h('legend', { style: 'padding: 0 0 6px' }, 'Residential status'),
         checkbox('Hostler', res.includes('Hostler'), { name: 'res', value: 'Hostler' }), checkbox('Day scholar', res.includes('Day scholar'), { name: 'res', value: 'Day scholar' })),
       h('fieldset', { class: 'fl', style: 'border: none; margin: 0; padding: 0' }, h('legend', { style: 'padding: 0 0 6px' }, 'Flags'),
@@ -35,7 +35,7 @@ export async function render(ctx) {
   }
 
   const bar = h('form', { action: resultsPage, method: 'get', class: 'row', style: 'flex-wrap: nowrap' },
-    select(FIELDS, p.in || 'all', { name: 'in', style: 'width: 150px', 'aria-label': 'Search in' }),
+    h('div', { style: 'width: 170px; flex-shrink: 0' }, combo(FIELDS, { value: p.in || 'all', name: 'in', label: 'Search in' })),
     input({ name: 'q', value: p.q || '', placeholder: 'Search by name, admission no., APAAR ID or PEN', 'aria-label': 'Search students', style: 'flex: 1' }),
     btn('Search', { type: 'submit', primary: true, icon: 'search' }));
   const actions = ctx.isAdmin ? [btn('Export View', { icon: 'download', onclick: () => exportRows() })] : [];

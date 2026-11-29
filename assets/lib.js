@@ -173,6 +173,7 @@ const ICONS = {
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/>',
+  'down-chev': '<path d="M6 9l6 6 6-6"/>',
 };
 export function icon(name, size = 15) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -274,6 +275,133 @@ export function field(label, control, opts = {}) {
   return h('label', { class: 'fl', style: opts.style }, label, control);
 }
 export function input(props = {}) { return h('input', { class: 'in', ...props }); }
+
+// ---------- Type-to-find dropdowns (Ledger's own, not the browser's) ----------
+const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function editDistance(a, b, cap) {
+  if (Math.abs(a.length - b.length) > cap) return cap + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]);
+    }
+    if (best > cap) return cap + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// How close `query` is to `text`: 0 is a start-of-name match; higher is looser; null is no match.
+// Small typos count as close ("mathmatics", "teluga"); `loose` also allows letters in order ("bio sci" → "bsc").
+export function similarity(query, text, { loose = true } = {}) {
+  const q = fold(query), t = fold(text);
+  if (!q) return 0;
+  if (!t) return null;
+  if (t.startsWith(q)) return 0;
+  const words = t.split(' ');
+  if (words.some((w) => w.startsWith(q))) return 1;
+  if (t.includes(q)) return 2;
+  let total = 0;
+  const close = q.split(' ').every((w) => {
+    const cap = w.length <= 3 ? 0 : w.length <= 6 ? 1 : 2;
+    const d = Math.min(...words.map((x) => Math.min(editDistance(w, x, cap), editDistance(w, x.slice(0, w.length), cap))));
+    total += d;
+    return d <= cap;
+  });
+  if (close) return 3 + total;
+  if (loose && q.length >= 3) {
+    let i = 0;
+    for (const ch of t.replace(/ /g, '')) if (ch === q.replace(/ /g, '')[i]) i++;
+    if (i === q.replace(/ /g, '').length) return 8;
+  }
+  return null;
+}
+export const similar = (query, text) => similarity(query, text, { loose: false }) !== null;
+
+// A text box with Ledger's dropdown. Clicking or focusing it lists every option;
+// typing narrows the list to close and similar matches. options are strings or
+// [value, label] pairs. With `free`, the box keeps whatever is typed (text filters);
+// otherwise it holds one of the options, and `name` submits that option's value.
+// The returned element has .value, .input and .set(value); it fires input/change.
+let comboUid = 0;
+export function combo(options, { value = '', placeholder = '', label, name, free = false, onPick, style, emptyText = 'No matches' } = {}) {
+  const opts = options.map((o) => (Array.isArray(o) ? { value: String(o[0]), label: String(o[1]) } : { value: String(o), label: String(o) }));
+  const id = 'combo-' + ++comboUid;
+  const box = h('input', { class: 'in combo-in', type: 'text', role: 'combobox', autocomplete: 'off', spellcheck: 'false', 'aria-autocomplete': 'list',
+    'aria-expanded': 'false', 'aria-controls': id, 'aria-label': label, placeholder, style });
+  const list = h('div', { class: 'combo-list', role: 'listbox', id, hidden: true });
+  const hidden = name ? h('input', { type: 'hidden', name }) : null;
+  const caret = h('span', { class: 'combo-caret', 'aria-hidden': 'true' }, icon('down-chev', 16));
+  const wrap = h('div', { class: 'combo' }, box, caret, list, hidden);
+  let current = free ? null : opts.find((o) => o.value === String(value)) || null;
+  let shown = [], active = -1;
+  // An option whose value is '' (e.g. "All grades") shows as the placeholder.
+  const show = (o) => { box.value = o && o.value !== '' ? o.label : ''; if (o && o.value === '' && !placeholder) box.placeholder = o.label; };
+  if (free) box.value = value; else show(current);
+  if (hidden) hidden.value = current?.value ?? '';
+
+  const close = () => { list.hidden = true; box.setAttribute('aria-expanded', 'false'); box.removeAttribute('aria-activedescendant'); active = -1; };
+  const mark = (i) => {
+    active = i;
+    [...list.children].forEach((el, j) => el.setAttribute('aria-selected', j === i ? 'true' : 'false'));
+    const el = list.children[i];
+    if (el && el.id) { box.setAttribute('aria-activedescendant', el.id); el.scrollIntoView({ block: 'nearest' }); }
+  };
+  const open = (all) => {
+    const q = all ? '' : box.value;
+    shown = q.trim() ? opts.map((o, i) => ({ o, i, s: similarity(q, o.label) })).filter((x) => x.s !== null).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.o) : opts;
+    mount(list, shown.length ? shown.map((o, i) => h('div', {
+      class: 'combo-opt', role: 'option', id: `${id}-${i}`, 'aria-selected': 'false',
+      onmousedown: (e) => e.preventDefault(),
+      onclick: (e) => { e.preventDefault(); e.stopPropagation(); pick(o); },
+    }, o.label)) : h('div', { class: 'combo-none' }, emptyText));
+    list.hidden = false;
+    box.setAttribute('aria-expanded', 'true');
+    const at = shown.findIndex((o) => (free ? o.label === box.value : o === current));
+    mark(q.trim() ? (shown.length ? 0 : -1) : at);
+  };
+  const fire = () => { box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true })); };
+  function pick(o) {
+    if (free) box.value = o.value === '' ? '' : o.label; else { current = o; show(o); if (hidden) hidden.value = o.value; }
+    close();
+    fire();
+    onPick?.(o.value, o);
+  }
+  box.addEventListener('focus', () => open(true));
+  box.addEventListener('click', () => open(true));
+  box.addEventListener('input', (e) => { if (e.isTrusted) open(false); });
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.hidden) { open(true); return; }
+      if (shown.length) mark(((active < 0 ? (e.key === 'ArrowDown' ? -1 : 0) : active) + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length);
+    } else if (e.key === 'Enter') {
+      if (list.hidden) return;
+      e.preventDefault();
+      const o = shown[active] || (box.value.trim() ? shown[0] : null);
+      if (o) pick(o); else close();
+    } else if (e.key === 'Escape') {
+      if (!list.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+    } else if (e.key === 'Tab') close();
+  });
+  box.addEventListener('blur', () => {
+    close();
+    if (free) return;
+    // A fixed-choice box goes back to its chosen option unless the text names another one exactly.
+    const typed = box.value.trim().toLowerCase();
+    const exact = opts.find((o) => o.label.toLowerCase() === typed);
+    if (!typed) { const blank = opts.find((o) => o.value === ''); if (blank && current !== blank) pick(blank); else show(current); return; }
+    if (exact && exact !== current) pick(exact); else show(current);
+  });
+  Object.defineProperty(wrap, 'value', { get: () => (free ? box.value.trim() : current?.value ?? '') });
+  wrap.input = box;
+  wrap.set = (v) => {
+    if (free) box.value = v; else { current = opts.find((o) => o.value === String(v)) || null; show(current); if (hidden) hidden.value = current?.value ?? ''; }
+  };
+  return wrap;
+}
 export function textarea(props = {}) { const t = h('textarea', { class: 'ta', rows: 3, ...props }); if (props.value) t.value = props.value; return t; }
 export function select(options, value, props = {}) {
   const s = h('select', { class: 'in', ...props },

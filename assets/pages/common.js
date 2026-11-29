@@ -1,5 +1,5 @@
 // Pieces shared by several pages: class side columns and class headers.
-import { h, mount, param, backLink, getCurrentYear, getClasses, getGrades, getStaff, getSubjects, select, field, className } from '../lib.js';
+import { h, mount, param, backLink, getCurrentYear, getClasses, getGrades, getStaff, getSubjects, combo, field, className } from '../lib.js';
 
 // A class opened from the All Classes list shows full width, with a way back to the search.
 export const SEARCH_KEY = 'ledger-class-search';
@@ -56,9 +56,9 @@ export async function adminSidebar(ctx, { classId } = {}) {
   const year = await getCurrentYear();
   const [classes, grades, subjects, staff] = await Promise.all([getClasses(year.id), getGrades(), getSubjects(), getStaff()]);
   const current = classes.find((c) => c.id === classId);
-  const g = select([['', 'All grades'], ...grades.map((x) => [x.id, x.name])], current?.grade_id ?? '');
-  const s = select([['', 'All subjects'], ...subjects.filter((x) => x.academic).map((x) => [x.id, x.name])], '');
-  const t = select([['', 'Any teacher'], ...staff.filter((x) => x.role === 'teacher').map((x) => [x.id, x.name])], '');
+  const g = combo([['', 'All grades'], ...grades.map((x) => [x.id, x.name])], { value: current?.grade_id ?? '', label: 'Grade' });
+  const s = combo([['', 'All subjects'], ...subjects.filter((x) => x.academic).map((x) => [x.id, x.name])], { label: 'Subject' });
+  const t = combo([['', 'Any teacher'], ...staff.filter((x) => x.role === 'teacher').map((x) => [x.id, x.name])], { label: 'Teacher' });
   const list = h('div', { style: 'display: flex; flex-direction: column; gap: 2px' });
   const count = h('span', {});
   const draw = () => {

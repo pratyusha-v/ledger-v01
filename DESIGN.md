@@ -49,7 +49,7 @@ There are two roles (`staff.role in ('teacher', 'admin')`), and they share one s
 
 | | Teacher | Admin |
 |---|---|---|
-| Main nav | Dashboard · My Classes · All Classes · Students | Dashboard · Admissions · Students · Classes & Grades · Timetable · Staff · Archive |
+| Main nav | Dashboard · My Classes · All Subjects · Students | Dashboard · Admissions · Students · Classes & Grades · Timetable · Staff · Archive |
 | Search placeholder | "Search students and classes" | "Search students, staff, classes" |
 | Profile menu | My Account · Log out | School Settings · My Account · Log out |
 
@@ -71,6 +71,7 @@ Teacher pages are built with `<body class="teacher">` and use their own layout a
 - **Canvas**: `--t-bg` `#F4F1F5` behind white cards with an 18px radius, a faint border and a soft shadow (`--t-card-shadow`).
 - **Dashboard**: a class-at-a-glance card with a class picker, three progress rings (class average out of the total weight, students passed, marks entered) and the latest tests; a "Today's classes" list from the published timetable (or the next school day's); class cards with tests, average, passed and a marks-entered bar; then the weekly timetable.
 - **Class pages**: the class column is a dark ink card listing each class as its grade (small caps) over its subject, with "★ Class teacher" for the teacher's homeroom grade. Page titles line up with the buttons beside them. The class stats sit in a separate white card below it. The class tabs are a white segmented control (the current one navy) reading **View Gradebook** and **Take Attendance** (class teacher) or **View Attendance** (subject teacher).
+- **All Subjects** (was All Classes): the search panel is dark ink; the tagline says the records are for the current school year only and that marks can be edited only for subjects you teach.
 - **Attendance**: no breadcrumb trail, only the back link. The status picker reads Present · Absent · Late, and clicking the chosen one again clears it (a cleared student's saved record for that day is removed on save). There's no "Not marked" count, and the last column is **Total attendance**.
 - **Add Test / edit test**: full width with no class column, no breadcrumb trail (only the back link), and no instructions under the title. The test's stats are a thin white ribbon above Student Marks: bold labels, numbers in blue, teal, rose and amber, thin dividers, no boxes. **Save Test** shows a Ledger pop-up (`notice` in `lib.js`) with a check icon, "Test saved"; **Cancel** asks "Are you sure you want to cancel?" (`askNo`), with **No** highlighted and focused.
 - **Gradebook**: the class stats are plain rows: the stat name in bold, the number in blue, teal, rose or amber. Above the table, a **Key:** line (Ab = Absent · – = not entered) and a how-to line (click a test name for its details; click a name for the student profile). The table has roll numbers and tinted initials avatars (`.av`), no zebra stripes, and the student column plus **Total** and **Adjusted** (short headings; the full meaning is in each heading's tooltip) stay in place while the tests scroll; on phones only the student column does. The table's sideways scrollbar is always shown.
@@ -209,3 +210,8 @@ These are values that sit outside the token set, gathered so they can be folded 
 - **Weights that aren't loaded**: 600 and 800 (see Type).
 - **Two navs styled side by side**: the old wireframe `nav[aria-label="Primary"]` styles and the newer `.site-nav`. Pages built from `tools/*-header.html` use `.site-nav`, which marks the current item with a saffron fill rather than an underline.
 - **Logo**: `assets/logo.svg` is a placeholder (README). Replace it with the Sai Seva Sangh logo under the same name.
+
+### Search dropdowns (`combo` in `lib.js`, teachers and admins)
+
+Every search filter and type-to-find picker uses Ledger's own dropdown instead of the browser's `<select>` or `<datalist>`: the All Subjects / Classes & Grades search, the admin "Find a class" column, the student search filters and "Search in", and the admin teacher, class and sibling pickers. Clicking or focusing the box lists every option; typing narrows it to close and similar matches, so small typos still match (`similarity()`, e.g. "mathmatics" finds Mathematics). Arrow keys move, Enter picks, and Escape closes.
+

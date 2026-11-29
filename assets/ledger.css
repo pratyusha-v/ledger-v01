@@ -1040,3 +1040,32 @@ dialog.modal.pop[open] { animation: pop-in .16s ease-out; }
 .ribbon .rose .v { color: var(--t-rose, #C2416B); }
 .ribbon .amber .v { color: #9A5B00; }
 @media (max-width: 640px) { .ribbon { flex-wrap: wrap; } .ribbon .rb { flex-basis: 45%; border-left: none; padding: 6px 12px; } }
+
+/* ---------- Ledger type-to-find dropdown (combo in lib.js), on every search filter ---------- */
+.combo { position: relative; width: 100%; min-width: 0; }
+.combo .combo-in { width: 100%; padding-right: 34px !important; cursor: text; }
+.combo-caret { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; display: flex; }
+.combo-list {
+  position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 90; max-height: 280px; overflow-y: auto;
+  background: var(--white); border: 1px solid var(--hairline); border-radius: 12px; box-shadow: 0 12px 30px rgba(46, 36, 48, 0.16); padding: 6px;
+  text-transform: none; letter-spacing: 0; font-weight: 400;
+}
+.combo-list[hidden] { display: none; }
+.combo-opt { padding: 9px 10px; border-radius: 8px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.combo-opt:hover { background: var(--mauve-light); }
+.combo-opt[aria-selected="true"] { background: var(--mauve-light); box-shadow: inset 3px 0 0 var(--saffron); }
+body.teacher .combo-opt:hover, body.teacher .combo-opt[aria-selected="true"] { background: var(--t-blue-light, #E7EEFC); box-shadow: inset 3px 0 0 var(--t-blue, #2F62D0); }
+.combo-none { padding: 10px; font-size: 13.5px; color: var(--muted); }
+
+/* All Subjects: the search panel is dark. */
+body.teacher .card.card-dark { background: var(--ink) !important; border-color: var(--ink) !important; }
+.card-dark .sh { color: var(--white) !important; }
+.card-dark .fl { color: rgba(255, 255, 255, 0.6) !important; }
+.card-dark .combo .combo-in { background: rgba(255, 255, 255, 0.08) !important; border-color: rgba(255, 255, 255, 0.2) !important; color: var(--white) !important; }
+.card-dark .combo .combo-in::placeholder { color: rgba(255, 255, 255, 0.55); font-style: normal; }
+.card-dark .combo-caret { color: rgba(255, 255, 255, 0.6); }
+body.teacher .card-dark .btn { background: transparent !important; border-color: rgba(255, 255, 255, 0.5) !important; color: var(--white) !important; }
+body.teacher .card-dark .btn:hover { background: rgba(255, 255, 255, 0.1) !important; border-color: var(--white) !important; }
+
+/* More room between the class column and the page beside it. */
+body.teacher aside { margin-right: 16px; }

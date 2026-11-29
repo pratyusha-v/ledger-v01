@@ -1,16 +1,15 @@
 // Assigning teachers: a type-ahead teacher picker, a multi-class picker
 // ("Grade 6 - Mathematics"), a class-teacher field, and the save that applies
 // them. Used by Subjects, Invite Staff and the Staff Profile.
-import { db, must, h, mount, input, select, field, confirmBox, clearCache } from '../lib.js';
+import { db, must, h, mount, select, combo, field, confirmBox, clearCache } from '../lib.js';
 
-let uid = 0;
 const short = (name) => (name || '').replace(/^(Ms|Mr|Mrs|Dr)\.?\s+/i, '');
 
 // A text field that suggests teachers as you type; .teacherId reads the match ('' when blank).
 export function teacherPicker(teachers, value, props = {}) {
-  const id = 'teachers-' + ++uid;
-  const el = input({ list: id, autocomplete: 'off', placeholder: 'Start typing a name', value: teachers.find((t) => t.id === value)?.name || '', ...props });
-  const wrap = h('span', { style: 'display: block' }, el, h('datalist', { id }, teachers.map((t) => h('option', { value: t.name }))));
+  const wrap = combo(teachers.map((t) => t.name), { free: true, value: teachers.find((t) => t.id === value)?.name || '', placeholder: 'Start typing a name',
+    label: props['aria-label'], style: props.style });
+  const el = wrap.input;
   const find = () => {
     const v = el.value.trim().toLowerCase();
     return v ? teachers.find((t) => t.name.toLowerCase() === v) || teachers.find((t) => short(t.name).toLowerCase() === v) : null;
@@ -29,7 +28,6 @@ export const classLabel = (c) => `${c.grade.name} - ${c.subject.name}`;
 
 // Several classes, picked by typing "Grade 6 - Math…"; .picked holds the chosen class ids.
 export function classPicker(classes, picked, staffId) {
-  const id = 'classes-' + ++uid;
   const chosen = [...picked];
   const label = (c) => classLabel(c) + (c.teacher_id && c.teacher_id !== staffId ? ` (now ${c.teacher?.name || 'another teacher'})` : '');
   const chips = h('div', { class: 'row', style: 'gap: 6px' });
@@ -40,16 +38,11 @@ export function classPicker(classes, picked, staffId) {
         onclick: () => { chosen.splice(chosen.indexOf(cid), 1); draw(); } }, '×'));
   }) : h('span', { class: 'muted small' }, 'No classes yet.'));
   draw();
-  const find = input({ list: id, autocomplete: 'off', placeholder: 'Type a grade or subject, e.g. Grade 6 - Math' });
-  const add = () => {
-    const c = classes.find((x) => label(x) === find.value || classLabel(x) === find.value);
-    if (c && !chosen.includes(c.id)) { chosen.push(c.id); draw(); }
-    if (c) find.value = '';
-  };
-  find.addEventListener('change', add);
-  find.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } });
-  const wrap = h('div', { class: 'stack', style: 'gap: 8px' }, chips, find,
-    h('datalist', { id }, classes.map((c) => h('option', { value: label(c) }))));
+  // Picking a class from the list adds it as a chip and empties the box for the next one.
+  const find = combo(classes.map((c) => [c.id, label(c)]), { free: true, placeholder: 'Type a grade or subject, e.g. Grade 6 - Math', label: 'Add a class',
+    onPick: (cid) => { const c = classes.find((x) => String(x.id) === cid); if (c && !chosen.includes(c.id)) { chosen.push(c.id); draw(); } find.set(''); } });
+  find.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  const wrap = h('div', { class: 'stack', style: 'gap: 8px' }, chips, find);
   wrap.picked = chosen;
   return wrap;
 }
@@ -105,7 +98,6 @@ export async function saveAssignments({ staffId, classes, picked, grades, gradeI
 
 // Students at the school, picked by typing a name or admission no.; .picked holds their ids.
 export function siblingPicker(students, picked) {
-  const id = 'siblings-' + ++uid;
   const chosen = [...picked];
   const label = (x) => `${x.full_name} · ${x.grade?.name || '—'} · Adm. ${x.admission_no || '—'}`;
   const chips = h('div', { class: 'row', style: 'gap: 6px' });
@@ -116,13 +108,10 @@ export function siblingPicker(students, picked) {
         onclick: () => { chosen.splice(chosen.indexOf(sid), 1); draw(); } }, '×'));
   }) : h('span', { class: 'muted small' }, 'No siblings at this school linked.'));
   draw();
-  const find = input({ list: id, placeholder: 'Type a name or admission no.', autocomplete: 'off' });
-  find.addEventListener('change', () => {
-    const x = students.find((o) => label(o) === find.value);
-    if (x && !chosen.includes(x.id)) { chosen.push(x.id); draw(); }
-    if (x) find.value = '';
-  });
-  const wrap = h('div', { class: 'stack', style: 'gap: 8px' }, chips, find, h('datalist', { id }, students.map((o) => h('option', { value: label(o) }))));
+  const find = combo(students.map((o) => [o.id, label(o)]), { free: true, placeholder: 'Type a name or admission no.', label: 'Add a sibling',
+    onPick: (sid) => { const x = students.find((o) => String(o.id) === sid); if (x && !chosen.includes(x.id)) { chosen.push(x.id); draw(); } find.set(''); } });
+  find.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+  const wrap = h('div', { class: 'stack', style: 'gap: 8px' }, chips, find);
   wrap.picked = chosen;
   return wrap;
 }

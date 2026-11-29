@@ -1,5 +1,5 @@
-// All Classes (Current Classes for admins): find any class this year by grade, subject and teacher.
-import { db, must, h, mount, param, getCurrentYear, getClasses, getGrades, getPeriods, select, field, input, btn, table, pageHead, card } from '../lib.js';
+// All Subjects (teachers) / Classes & Grades (admins): find any class this year by grade, subject and teacher.
+import { db, must, h, mount, param, getCurrentYear, getClasses, getGrades, getPeriods, field, combo, similar, btn, table, pageHead } from '../lib.js';
 import { SEARCH_KEY } from './common.js';
 import { DAYS, currentTerm } from './scheduling.js';
 
@@ -36,27 +36,25 @@ async function browse(ctx) {
       : h('span', { class: 'muted small' }, 'Not on the timetable');
   };
 
-  // Text fields with suggestions: the browser lists matching names as they type.
-  const suggest = (id, label, names, value) => {
-    const el = input({ value, list: id, placeholder: label, autocomplete: 'off', 'aria-label': label });
-    return [el, h('datalist', { id }, [...new Set(names)].map((n) => h('option', { value: n })))];
-  };
-  const gradeSel = select([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], param('grade') || '');
-  const [subjIn, subjList] = suggest('subject-options', 'Any subject', classes.map((c) => c.subject.name), param('subject') || '');
-  const [teachIn, teachList] = suggest('teacher-options', 'Any teacher', classes.map((c) => c.teacher?.name).filter(Boolean), param('teacher') || '');
+  // Ledger dropdowns: click for every option, or type for close and similar matches.
+  const names = (list) => [...new Set(list)].sort((a, b) => a.localeCompare(b));
+  const gradeSel = combo([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], { value: param('grade') || '', label: 'Grade' });
+  const subjIn = combo(names(classes.map((c) => c.subject.name)), { free: true, value: param('subject') || '', placeholder: 'Any subject', label: 'Subject' });
+  const teachIn = combo(names(classes.map((c) => c.teacher?.name).filter(Boolean)), { free: true, value: param('teacher') || '', placeholder: 'Any teacher', label: 'Teacher' });
 
   const results = h('div', {});
   const draw = () => {
-    const subj = subjIn.value.trim().toLowerCase();
-    const teach = teachIn.value.trim().toLowerCase();
+    const subj = subjIn.value;
+    const teach = teachIn.value;
+    // Typed text matches loosely too, so a small typo still finds the subject or teacher.
     const rows = classes.filter((c) => (!gradeSel.value || c.grade_id === +gradeSel.value)
-      && (!subj || c.subject.name.toLowerCase().includes(subj))
-      && (!teach || (c.teacher?.name || '').toLowerCase().includes(teach)));
-    const q = new URLSearchParams(Object.entries({ grade: gradeSel.value, subject: subjIn.value.trim(), teacher: teachIn.value.trim() }).filter(([, v]) => v));
+      && (!subj || similar(subj, c.subject.name))
+      && (!teach || similar(teach, c.teacher?.name || '')));
+    const q = new URLSearchParams(Object.entries({ grade: gradeSel.value, subject: subj, teacher: teach }).filter(([, v]) => v));
     history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : ''));
     try { sessionStorage.setItem(SEARCH_KEY, String(q) ? '?' + q : ''); } catch { /* storage off */ }
     mount(results, h('div', { class: 'stack', style: 'gap: 8px' },
-      h('div', { class: 'muted small' }, `${rows.length} class${rows.length === 1 ? '' : 'es'}`),
+      h('div', { class: 'muted small' }, ctx.isAdmin ? `${rows.length} class${rows.length === 1 ? '' : 'es'}` : `${rows.length} subject${rows.length === 1 ? '' : 's'}`),
       table([
         { label: 'Grade', th: true, render: (c) => c.grade.name },
         { label: 'Subject', render: (c) => h('a', { href: ctx.link(ctx.isAdmin || c.teacher_id === ctx.me.id ? 'Main' : 'AllClasses', { class: c.id, from: 'search' }) }, c.subject.name) },
@@ -64,16 +62,17 @@ async function browse(ctx) {
         { label: 'Room No.', render: roomOf },
         { label: 'Class Times', render: timesOf },
         { label: 'Students', cls: 'num', render: count },
-      ], rows, { empty: 'No classes match. Try another grade, subject or teacher.' })));
+      ], rows, { empty: ctx.isAdmin ? 'No classes match. Try another grade, subject or teacher.' : 'No subjects match. Try another grade, subject or teacher.' })));
   };
   [gradeSel, subjIn, teachIn].forEach((el) => el.addEventListener('input', draw));
-  const clear = btn('Clear', { onclick: () => { gradeSel.value = ''; subjIn.value = ''; teachIn.value = ''; draw(); } });
+  const clear = btn('Clear', { onclick: () => { gradeSel.set(''); subjIn.set(''); teachIn.set(''); draw(); } });
 
   mount(ctx.main, h('div', { class: 'stack' },
     ctx.isAdmin ? pageHead('Classes & Grades', `Every class in the school this year (${current.name}). Open a subject to see its gradebook, tests and marks.`)
-      : pageHead('All Classes', `Every class in the school this year (${current.name}). Other teachers\u2019 classes are view only.`),
-    card('Search', h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 20px; align-items: end' },
-      field('Grade', gradeSel), field('Subject', subjIn), field('Teacher', teachIn), h('div', { class: 'row' }, clear)), subjList, teachList),
+      : pageHead('All Subjects', `Records for the current school year (${current.name}) only. You can view marks for every subject, and edit them only for subjects you teach.`),
+    h('section', { class: 'card' + (ctx.isAdmin ? '' : ' card-dark') }, h('div', { class: 'sh' }, 'Search'),
+      h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 20px; align-items: end' },
+        field('Grade', gradeSel), field('Subject', subjIn), field('Teacher', teachIn), h('div', { class: 'row' }, clear))),
     results));
   draw();
 }

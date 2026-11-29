@@ -165,11 +165,11 @@ export async function render(ctx) {
   const id = await pickClassId(ctx);
   if (!id) {
     await classSidebar(ctx, {});
-    mount(ctx.main, emptyState('No classes yet', 'You don’t teach any classes this year. Browse all classes to view others.', btn('Browse All Classes', { href: ctx.link('AllClassesStart') }), 'users'));
+    mount(ctx.main, emptyState('No classes yet', 'You don’t teach any classes this year. Browse all subjects to view others.', btn('Browse All Subjects', { href: ctx.link('AllClassesStart') }), 'users'));
     return;
   }
   const cls = await getClass(id);
-  if (!cls) { mount(ctx.main, emptyState('Class not found', 'It may have been removed.', btn(ctx.isAdmin ? 'Classes & Grades' : 'All Classes', { href: ctx.link('AllClassesStart') }))); return; }
+  if (!cls) { mount(ctx.main, emptyState('Class not found', 'It may have been removed.', btn(ctx.isAdmin ? 'Classes & Grades' : 'All Subjects', { href: ctx.link('AllClassesStart') }))); return; }
 
   const own = cls.teacher_id === ctx.me.id;
   if (!ctx.isAdmin) {

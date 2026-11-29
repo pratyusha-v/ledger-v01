@@ -142,7 +142,7 @@ async function teacher(ctx) {
     pageHead(`${greeting()}, ${ctx.me.name}`, `Academic Year ${year.name}`),
     attendance.length ? card(`Today’s Attendance · ${fmtDMY(today)}`, h('div', {}, attendance)) : null,
     summary.length ? h('div', { class: 't-top' }, hero, await todayCard(ctx, year, own, settings)) : await todayCard(ctx, year, own, settings),
-    h('div', { class: 'spread' }, h('h2', { style: 'margin: 0; font-size: 20px' }, 'My Classes'), h('a', { href: ctx.link('AllClassesStart'), style: 'font-size: 13px' }, 'Browse all classes')),
+    h('div', { class: 'spread' }, h('h2', { style: 'margin: 0; font-size: 20px' }, 'My Classes'), h('a', { href: ctx.link('AllClassesStart'), style: 'font-size: 13px' }, 'Browse all subjects')),
     classCards.length ? h('div', { class: 't-classes' }, classCards) : emptyState('No classes assigned', 'The school office assigns classes to teachers.', null, 'users'),
     await scheduleCard(ctx)));
 }
