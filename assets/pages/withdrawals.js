@@ -41,9 +41,9 @@ export async function render(ctx) {
       must(await db.from('students').update({ status: 'withdrawn', left_on: last.value, left_year: current.name, left_grade: s.grade?.name, left_reason: 'Withdrawn', roll_no: null }).eq('id', s.id));
       await logActivity(ctx.me, 'Withdrawal', studentName(s), `Withdrawn · ${reason.value}`);
       toast('Withdrawal recorded');
-      go('AdminWithdrawals.html');
+      go('AdminAdmissions.html?view=wd-all');
     }).catch(() => {}) });
-    form = card(h('span', { class: 'row', style: 'width: 100%; justify-content: space-between' }, 'New Withdrawal', h('a', { href: 'AdminWithdrawals.html', style: 'font-size: 13px; font-weight: 400' }, 'Close')),
+    form = card(h('span', { class: 'row', style: 'width: 100%; justify-content: space-between' }, 'New Withdrawal', h('a', { href: 'AdminAdmissions.html', style: 'font-size: 13px; font-weight: 400' }, 'Close')),
       h('div', { class: 'grid2' }, field('Student *', picker), field('Reason *', reason), field('Last day at school *', last), field('Notes', notes)),
       archive, tc, h('div', {}, confirm));
   }
@@ -52,6 +52,7 @@ export async function render(ctx) {
   mount(ctx.main, h('div', { class: 'stack' },
         pageHead('Withdrawals', 'Students leaving the school. Their records are archived, not deleted.', showForm ? [] : [btn('New Withdrawal', { primary: true, icon: 'plus', href: 'AdminWithdrawals.html?new=1' })]),
     form,
+    showForm ? null : [
     h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Year'), yearSel),
     rows.length ? table([
       { label: 'Student', th: true, render: (w) => (w.student_id ? h('a', { href: `AdminStudent.html?id=${w.student_id}` }, w.student_name) : w.student_name) },
@@ -59,5 +60,5 @@ export async function render(ctx) {
       { label: 'Records', render: (w) => (w.archive_records ? 'Records archived' : 'Not archived') },
       { label: 'Status', render: (w) => (w.status === 'awaiting_tc' ? h('span', { class: 'row' }, tag('Awaiting TC', 'warn'), markIssued(w)) : tag('Completed', 'ok')) },
     ], rows)
-      : emptyState('No withdrawals this year', 'Withdrawn students will be listed here with their archived records.', null, 'users')));
+      : emptyState('No withdrawals this year', 'Withdrawn students will be listed here with their archived records.', null, 'users')]));
 }

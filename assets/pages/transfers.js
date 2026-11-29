@@ -166,8 +166,8 @@ async function wizard(ctx) {
   }
 
   mount(ctx.main, h('div', { class: 'stack', style: 'max-width: 960px' },
-    backLink('Back to transfers', 'AdminTransfers.html'),
-    pageHead('New Transfer', `Step ${step} of 4 · Records stay viewable in history after the transfer.`, [btn('Cancel', { href: 'AdminTransfers.html' })]),
+    backLink('Back to Admissions', 'AdminAdmissions.html'),
+    pageHead('New Transfer', `Step ${step} of 4 · Records stay viewable in history after the transfer.`, [btn('Cancel', { href: 'AdminAdmissions.html' })]),
     steps, step > 1 ? studentCard : null, body,
     h('div', { class: 'row', style: 'justify-content: flex-end' }, step > 1 && id ? btn('Back', { href: `AdminNewTransfer.html?id=${id}&step=${step - 1}` }) : null, next)));
 }

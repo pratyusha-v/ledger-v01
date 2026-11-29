@@ -7,18 +7,26 @@ export const STATUS_TAG = { active: ['Active', 'ok'], invited: ['Invited', 'warn
 export const setupNote = (email) => h('p', { class: 'small', style: 'margin: 0; line-height: 1.5' },
   `Ask them to open Ledger’s sign-in page, choose “Set up your account” and use ${email}. They get access as soon as they sign in.`);
 
+// Staff Directory, Staff Attendance and Roles and Permissions are tabs of one Staff page.
+export const staffTabs = (active) => h('nav', { class: 'tabs', 'aria-label': 'Staff sections' },
+  [['dir', 'Staff Directory', 'AdminStaff.html'], ['att', 'Staff Attendance', 'AdminStaffAttendance.html'], ['roles', 'Roles and Permissions', 'AdminRoles.html']]
+    .map(([k, l, href]) => h('a', { class: 'tab' + (k === active ? ' on' : ''), href, 'aria-current': k === active ? 'page' : undefined }, l)));
+
 async function staffPage(ctx) {
-  const tab = param('tab') || 'all';
+  const role = param('role') || '';
   const status = param('status') || '';
-  const grade = tab === 'teachers' ? param('grade') || '' : '';
-  const subject = tab === 'teachers' ? param('subject') || '' : '';
+  const sort = param('sort') || 'name';
+  const grade = param('grade') || '';
+  const subject = param('subject') || '';
   const year = await getCurrentYear();
   const [staff, classes, grades, subjects] = await Promise.all([db.from('staff').select('*').order('name').then(must), getClasses(year.id), getGrades(), getSubjects()]);
   const teaches = (s, test) => classes.some((c) => c.teacher_id === s.id && test(c));
-  const rows = staff.filter((s) => (tab === 'all' || s.role === (tab === 'teachers' ? 'teacher' : 'admin')) && (!status || s.status === status)
+  const rows = staff.filter((s) => (!role || s.role === role) && (!status || s.status === status)
     && (!grade || teaches(s, (c) => c.grade_id === +grade) || grades.some((g) => g.id === +grade && g.class_teacher_id === s.id))
     && (!subject || teaches(s, (c) => c.subject_id === +subject)));
-  const url = (q) => 'AdminStaff.html?' + new URLSearchParams({ tab, status, grade, subject, ...q });
+  const ORDER = { active: 0, invited: 1, inactive: 2 };
+  rows.sort((a, b) => (sort === 'name-desc' ? b.name.localeCompare(a.name) : sort === 'status' ? ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name) : a.name.localeCompare(b.name)));
+  const url = (q) => 'AdminStaff.html?' + new URLSearchParams(Object.entries({ role, status, sort, grade, subject, ...q }).filter(([, v]) => v));
   const homeroomOf = (s) => grades.filter((g) => g.class_teacher_id === s.id).map((g) => g.name);
   const roleText = (s) => (s.role === 'admin' ? 'Admin' : homeroomOf(s).length ? `Teacher · Class teacher of ${homeroomOf(s).join(', ')}` : 'Teacher');
 
@@ -47,22 +55,27 @@ async function staffPage(ctx) {
   };
   const resend = (s) => h('button', { type: 'button', class: 'linkbtn small', style: 'margin-left: 8px', onclick: () => modal('Set-up instructions', setupNote(s.email), { submit: 'Done' }) }, 'Resend');
 
-  const filterRow = h('div', { class: 'row' },
+  const filterRow = h('div', { class: 'row', style: 'flex-wrap: wrap' },
+    h('span', { class: 'muted small' }, 'Role'),
+    select([['', 'All'], ['teacher', 'Teachers'], ['admin', 'Admins']], role, { style: 'width: auto', onchange: (e) => go(url({ role: e.target.value })) }),
     h('span', { class: 'muted small' }, 'Status'),
     select([['', 'All'], ['active', 'Active'], ['invited', 'Invited'], ['inactive', 'Inactive']], status, { style: 'width: auto', onchange: (e) => go(url({ status: e.target.value })) }),
-    tab === 'teachers' ? [
+    role !== 'admin' ? [
       h('span', { class: 'muted small' }, 'Grade'),
       select([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], grade, { style: 'width: auto', onchange: (e) => go(url({ grade: e.target.value })) }),
       h('span', { class: 'muted small' }, 'Subject'),
       select([['', 'All subjects'], ...subjects.filter((x) => x.academic).map((x) => [x.id, x.name])], subject, { style: 'width: auto', onchange: (e) => go(url({ subject: e.target.value })) }),
-      grade || subject ? h('a', { href: url({ grade: '', subject: '' }), class: 'small' }, 'Clear') : null,
-    ] : null);
+    ] : null,
+    h('span', { class: 'muted small' }, 'Sort by'),
+    select([['name', 'Name (A–Z)'], ['name-desc', 'Name (Z–A)'], ['status', 'Status']], sort, { style: 'width: auto', onchange: (e) => go(url({ sort: e.target.value })) }),
+    role || status || grade || subject ? h('a', { href: 'AdminStaff.html', class: 'small' }, 'Clear filters') : null);
 
   mount(ctx.main, h('div', { class: 'stack' },
     pageHead('Staff', 'Teachers and admins. Click a name to see their details, classes and attendance.', [
       btn('Invite Staff', { primary: true, icon: 'plus', onclick: invite })]),
-    tabs([['all', 'All', staff.length], ['teachers', 'Teachers', staff.filter((s) => s.role === 'teacher').length], ['admins', 'Admins', staff.filter((s) => s.role === 'admin').length]], tab, null, { hrefFor: (k) => 'AdminStaff.html?tab=' + k }),
+    staffTabs('dir'),
     filterRow,
+    h('b', { class: 'small' }, `${rows.length} of ${staff.length} staff`),
     staff.length ? table([
       { label: 'Name', th: true, render: (s) => h('a', { href: `AdminStaffProfile.html?id=${s.id}` }, s.name) },
       { label: 'Role', render: roleText },
@@ -83,7 +96,8 @@ async function rolesPage(ctx) {
   }, 'Saved').catch(() => {}) });
   const people = (r) => staff.filter((s) => s.role === r && s.status !== 'inactive').length;
   mount(ctx.main, h('div', { class: 'stack' },
-    pageHead('Roles and Permissions', 'What each role can see and edit. Edit controls only appear where a role has edit rights.', [save]),
+    pageHead('Staff', 'Teachers and admins, their attendance, and what each role can see and edit.', [save]),
+    staffTabs('roles'),
     h('div', { class: 'row' }, tag(`Teacher · ${people('teacher')} people`), tag(`Admin · ${people('admin')} people`),
       h('span', { class: 'muted small' }, 'Class teachers are Teachers with a homeroom assigned in the Staff directory.')),
     table([

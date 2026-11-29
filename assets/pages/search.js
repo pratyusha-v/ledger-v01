@@ -1,6 +1,6 @@
 // Student search with filters; results link to Student Profile.
 import { db, must, h, mount, params, go, getGrades, getSubjects, getClasses, getSettings, getCurrentYear, subjectResult, letterGrade,
-  pct, btn, table, pageHead, emptyState, studentName, input, select, combo, field, checkbox, downloadCSV } from '../lib.js';
+  pct, btn, table, pageHead, emptyState, studentName, input, select, combo, field, checkbox, downloadCSV, isoDate, tag } from '../lib.js';
 
 const FIELDS = [['all', 'All fields'], ['name', 'Name'], ['adm', 'Admission no.'], ['apaar', 'APAAR ID'], ['pen', 'PEN']];
 
@@ -84,6 +84,11 @@ export async function render(ctx) {
 
   if (flags.includes('docs')) { const s = new Set(docs.map((d) => d.student_id)); rows = rows.filter((r) => s.has(r.id)); }
 
+  // Admins see each student's attendance today, with a way to take it when it's missing.
+  const today = ctx.isAdmin ? new Map(must(await db.from('attendance').select('student_id, status').eq('on_date', isoDate())).map((x) => [x.student_id, x.status])) : null;
+  const TODAY = { P: ['Present', 'ok'], A: ['Absent', 'bad'], L: ['Late', 'warn'] };
+  const todayCell = (r) => (today.has(r.id) ? tag(...TODAY[today.get(r.id)])
+    : r.grade_id ? btn('Not marked · Take', { small: true, href: ctx.link('Attendance', { grade: r.grade_id }) }) : h('span', { class: 'muted small' }, 'Not marked'));
   const sort = p.sort || 'name';
   const gradePos = (r) => grades.find((g) => g.id === r.grade_id)?.position ?? 999;
   rows.sort((a, b) => sort === 'adm' ? String(a.admission_no).localeCompare(String(b.admission_no), undefined, { numeric: true })
@@ -115,6 +120,7 @@ export async function render(ctx) {
       { label: 'Roll No.', cls: 'num', render: (r) => r.roll_no ?? '—' },
       { label: 'Residential', render: (r) => r.residential || '—' },
       { label: 'Attendance', cls: 'num', render: (r) => pct(attPct.get(r.id)) },
+      ...(today ? [{ label: 'Today’s Attendance', render: todayCell }] : []),
       { label: 'Total %', cls: 'num', render: totalText },
       ...(p.former ? [{ label: 'Status', render: (r) => r.status }] : []),
     ], rows, { empty: 'No students match. Try a shorter name or fewer filters.' })));

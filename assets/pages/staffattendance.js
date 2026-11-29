@@ -1,7 +1,8 @@
 // Staff Attendance (admin): a daily register for teachers and admins, and staff leave.
 // Adding a leave marks its school days absent automatically (see migration 008).
 import { db, must, h, mount, param, go, getCurrentYear, isoDate, fmtDate, fmtDMY, pct, btn, tabs, tag, card, pageHead, emptyState,
-  input, select, field, textarea, modal, toast, busy, confirmBox } from '../lib.js';
+  input, select, field, textarea, modal, toast, busy, confirmBox, guardUnsaved } from '../lib.js';
+import { staffTabs } from './people.js';
 
 const CODES = [['P', 'Present'], ['A', 'Absent'], ['L', 'Late']];
 
@@ -62,7 +63,8 @@ export async function render(ctx) {
 
   const roleSel = select([['', 'All staff'], ['teacher', 'Teachers'], ['admin', 'Admins']], role, { style: 'width: auto', onchange: (e) => go(url({ role: e.target.value })) });
   const parts = [
-    pageHead('Staff Attendance', 'Record daily attendance for teachers and admins, and plan staff leave.'),
+    pageHead('Staff', 'Record daily attendance for teachers and admins, and plan staff leave.'),
+    staffTabs('att'),
     tabs([['register', 'Daily register'], ['leave', 'Leave']], view, null, { hrefFor: (k) => url({ view: k }) }),
   ];
 
@@ -123,7 +125,9 @@ export async function render(ctx) {
       h('th', { scope: 'row' }, h('a', { href: `AdminStaffProfile.html?id=${s.id}` }, s.name), st.leave ? [' ', tag('On leave', 'warn')] : null),
       h('td', {}, s.role === 'admin' ? 'Admin' : 'Teacher'),
       h('td', {}, h('div', { class: 'seg', role: 'radiogroup', 'aria-label': `${s.name} attendance` }, CODES.map(([v, long]) => h('label', { title: st.leave ? 'On leave · remove the leave under the Leave tab to change this' : long },
-        h('input', { type: 'radio', name: 'st-' + s.id, value: v, checked: st.status === v, disabled: st.leave, 'aria-label': long, onchange: () => { st.status = v; drawCounts(); } }),
+        h('input', { type: 'radio', name: 'st-' + s.id, value: v, checked: st.status === v, disabled: st.leave, 'aria-label': long, onchange: () => { st.status = v; drawCounts(); },
+          // Clicking the status that's already chosen clears it again.
+          onclick: (e) => { if (st.status !== v) return; e.target.checked = false; st.status = ''; drawCounts(); guard?.mark(); } }),
         h('span', {}, v))))),
       h('td', {}, st.leave ? h('span', { class: 'muted' }, 'On leave') : input({ value: st.remark, placeholder: 'Remark', style: 'height: 34px; min-width: 180px', 'aria-label': `Remark for ${s.name}`, oninput: (e) => { st.remark = e.target.value; } })));
   }));
@@ -131,25 +135,34 @@ export async function render(ctx) {
     staff.forEach((s) => { const st = state.get(s.id); if (!st.status && !st.leave) st.status = 'P'; });
     body.querySelectorAll('.seg').forEach((seg) => { if (!seg.querySelector('input:checked') && !seg.querySelector('input:disabled')) seg.querySelector('input[value="P"]').checked = true; });
     drawCounts();
+    guard?.mark();
   } });
+  let guard = null;
   const save = btn('Save Attendance', { primary: true, onclick: () => busy(save, async () => {
     const rows = staff.filter((s) => state.get(s.id).status && !state.get(s.id).leave)
       .map((s) => ({ staff_id: s.id, on_date: date, status: state.get(s.id).status, remark: state.get(s.id).remark }));
-    if (!rows.length) throw new Error('Mark at least one person first.');
-    must(await db.from('staff_attendance').upsert(rows));
+    // People whose status was cleared lose that day's saved record (leave days stay).
+    const cleared = staff.filter((s) => !state.get(s.id).status && !state.get(s.id).leave && onDate.some((r) => r.staff_id === s.id && !r.leave_id)).map((s) => s.id);
+    if (!rows.length && !cleared.length) throw new Error('Mark at least one person first.');
+    if (rows.length) must(await db.from('staff_attendance').upsert(rows));
+    if (cleared.length) must(await db.from('staff_attendance').delete().eq('on_date', date).in('staff_id', cleared));
+    cleared.forEach((id) => { const i = onDate.findIndex((r) => r.staff_id === id); if (i >= 0) onDate.splice(i, 1); });
+    rows.forEach((r) => { if (!onDate.some((x) => x.staff_id === r.staff_id)) onDate.push(r); });
+    guard?.clear();
     toast(`Staff attendance saved for ${fmtDate(date)}`);
-    go(url({}));
   }).catch(() => {}) });
 
   const present = yearRows.filter((r) => r.status !== 'A').length;
   parts.push(h('div', { class: 'spread', style: 'align-items: center' },
-    h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Date'), input({ type: 'date', value: date, style: 'width: auto', onchange: (e) => go(url({ date: e.target.value })) }),
+    h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Date'), input({ type: 'date', value: date, style: 'width: auto', 'data-no-dirty': true, onchange: async (e) => { if (guard) { if (!(await guard.leave(url({ date: e.target.value })))) e.target.value = date; } else go(url({ date: e.target.value })); } }),
       h('span', { class: 'muted small' }, 'Show'), roleSel, counts),
     h('div', { class: 'row' }, markAll, save)));
   parts.push(h('div', { class: 'tbx' }, h('table', { class: 'tt' },
     h('thead', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Role'), h('th', {}, 'Status'), h('th', {}, 'Remark'))),
     body)));
-  parts.push(h('p', { class: 'muted small', style: 'margin: 0' }, `P = Present · A = Absent · L = Late. Staff on leave are marked absent automatically. Staff attendance this year so far: ${yearRows.length ? pct((present / yearRows.length) * 100) : '—'} present.`));
+  parts.push(h('p', { class: 'muted small', style: 'margin: 0' }, `P = Present · A = Absent · L = Late. Click a chosen status again to clear it. Staff on leave are marked absent automatically. Staff attendance this year so far: ${yearRows.length ? pct((present / yearRows.length) * 100) : '—'} present.`));
   mount(ctx.main, h('div', { class: 'stack' }, parts));
   drawCounts();
+  // A warning before leaving without saving, as on the student attendance page.
+  guard = guardUnsaved(ctx.main);
 }

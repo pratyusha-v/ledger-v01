@@ -1,9 +1,10 @@
 // Timetable (admin): one grade's, teacher's or room's week (or the whole school's).
-// "Arrange classes" mode drags subjects between periods and from the unplaced
-// tray, flags clashes, and publishes to every teacher's timetable.
-import { db, must, h, mount, param, go, getCurrentYear, getTerms, getPeriods, getGrades, getSubjects, getStaff, getSettings, getClasses,
+// "Arrange classes" mode: type a class from the checklist into a period; turn on
+// Rearrange to drag placed classes around (with a holding area to park them in).
+// Clashes are flagged, and publishing updates every teacher's timetable.
+import { db, must, h, mount, param, go, combo, getCurrentYear, getTerms, getPeriods, getGrades, getSubjects, getStaff, getSettings, getClasses,
   fmtDMY, btn, card, tag, pageHead, emptyState, input, select, field, modal, toast, busy, confirmBox } from '../lib.js';
-import { DAYS, currentTerm, openSubjectForm } from './scheduling.js';
+import { DAYS, currentTerm } from './scheduling.js';
 
 const short = (name) => (name || '').replace(/^(Ms|Mr|Mrs|Dr)\.?\s+/i, '');
 const VIEWS = [['school', 'Whole school'], ['grade', 'Grade'], ['teacher', 'Teacher'], ['room', 'Room']];
@@ -44,6 +45,9 @@ export async function render(ctx) {
   let uid = 0;
   const working = original.map((s) => ({ ...s, uid: ++uid }));
   let dirty = false;
+  let rearrange = false;
+  const buffer = []; // classes parked while rearranging: { bid, grade_id, subject_id, teacher_id, room_id }
+  let bid = 0;
   let picked = null; // { kind: 'slot', uid } | { kind: 'plan', id } for click-to-place
 
   const gradeOf = (id) => grades.find((g) => g.id === id);
@@ -75,12 +79,24 @@ export async function render(ctx) {
       const s = working.find((x) => x.uid === what.uid);
       if (!s) return;
       s.day = day; s.period_id = periodId;
+    } else if (what.kind === 'buffer') {
+      const i = buffer.findIndex((x) => x.bid === what.bid);
+      if (i < 0) return;
+      const [b] = buffer.splice(i, 1);
+      working.push({ uid: ++uid, term_id: termId, grade_id: b.grade_id, subject_id: b.subject_id, teacher_id: b.teacher_id, room_id: b.room_id, day, period_id: periodId });
     } else {
       const p = plan.find((x) => x.id === what.id);
       if (!p) return;
       working.push({ uid: ++uid, term_id: termId, grade_id: p.grade_id, subject_id: p.subject_id, teacher_id: p.teacher_id, room_id: p.room_id, day, period_id: periodId });
     }
     dirty = true; picked = null; draw();
+  };
+  const park = (slotUid) => {
+    const i = working.findIndex((x) => x.uid === slotUid);
+    if (i < 0) return;
+    const [s] = working.splice(i, 1);
+    buffer.push({ bid: ++bid, grade_id: s.grade_id, subject_id: s.subject_id, teacher_id: s.teacher_id, room_id: s.room_id });
+    dirty = true; draw();
   };
   const unplace = (slotUid) => { const i = working.findIndex((x) => x.uid === slotUid); if (i >= 0) working.splice(i, 1); dirty = true; picked = null; draw(); };
   const dropTarget = (el, onDrop) => {
@@ -124,12 +140,20 @@ export async function render(ctx) {
       return c ? h('a', { ...props, href: `AdminMain.html?class=${c.id}`, 'aria-label': `${label}. Open class` }, kids) : h('div', { ...props, tabindex: '0', 'aria-label': label }, kids);
     }
     const el = h('div', { class: `tchip ${colour(s)}${bad ? ' clash' : ''}${picked?.kind === 'slot' && picked.uid === s.uid ? ' picked' : ''}`, title: label },
-      h('button', { type: 'button', class: 'tchip-body', 'aria-label': `Move ${label}`, onclick: (e) => { e.stopPropagation(); picked = picked?.uid === s.uid ? null : { kind: 'slot', uid: s.uid }; draw(); } }, chipText(s)),
+      h('div', { class: 'tchip-body' }, chipText(s)),
       h('button', { type: 'button', class: 'tchip-x', 'aria-label': `Unplace ${label}`, onclick: (e) => { e.stopPropagation(); unplace(s.uid); } }, '×'),
       flag);
-    draggable(el, { kind: 'slot', uid: s.uid });
+    if (rearrange) draggable(el, { kind: 'slot', uid: s.uid });
     return el;
   }
+
+  // Typing a class into a period: the choices are classes in this view still to be placed.
+  const typeIn = (day, periodId) => {
+    const opts = unplaced().map(({ p, left }) => [p.id, `${by === 'grade' ? '' : gradeOf(p.grade_id).name + ' · '}${subjectOf(p.subject_id).name} (${left} left)`]);
+    if (!opts.length) return null;
+    return combo(opts, { free: true, placeholder: 'Type a class', label: 'Add a class to this period', style: 'height: 30px; font-size: 12px',
+      onPick: (v) => place({ kind: 'plan', id: +v }, day, periodId) });
+  };
 
   function drawGrid(bad) {
     const visible = working.filter(inView);
@@ -143,12 +167,9 @@ export async function render(ctx) {
             const items = visible.filter((s) => s.day === day && s.period_id === p.id)
               .sort((a, b) => gradeOf(a.grade_id).position - gradeOf(b.grade_id).position);
             const cell = h('td', { class: (editing ? 'tcell edit' : 'tcell') + (items.length ? '' : ' free'), 'aria-label': `${DAYS[i]} ${p.name}${items.length ? '' : ', free'}` },
-              h('div', { class: 'tstack' }, items.length ? items.map((s) => chip(s, bad.has(s.uid))) : !editing && by !== 'school' ? h('span', { class: 'free-label' }, 'Free') : null));
-            if (editing) {
-              dropTarget(cell, (what) => place(what, day, p.id));
-              cell.addEventListener('click', () => { if (picked) place(picked, day, p.id); });
-              if (picked) cell.classList.add('can-drop');
-            }
+              h('div', { class: 'tstack' }, items.length ? items.map((s) => chip(s, bad.has(s.uid))) : !editing && by !== 'school' ? h('span', { class: 'free-label' }, 'Free') : null,
+                editing && !rearrange && (by === 'school' || !items.length) ? typeIn(day, p.id) : null));
+            if (editing && rearrange) dropTarget(cell, (what) => place(what, day, p.id));
             return cell;
           }))))));
     mount(gridBox, h('div', { class: 'tbx', style: 'overflow-x: auto' }, table));
@@ -173,36 +194,34 @@ export async function render(ctx) {
     });
   }
 
-  // Add subject opens the same form as Scheduling › Subjects; the grades it
-  // is offered in arrive as unplaced subjects. Unsaved moves on the grid are kept.
-  const addSubject = () => openSubjectForm(null, async () => {
-    const [fresh, freshPlan] = await Promise.all([
-      db.from('subjects').select('*').order('position').then(must),
-      db.from('timetable_plan').select('*').eq('year_id', year.id).then(must)]);
-    subjects.splice(0, subjects.length, ...fresh);
-    plan = freshPlan;
-    draw();
-  });
-
   function drawTray() {
-    const items = unplaced();
-    const total = items.reduce((a, x) => a + x.left, 0);
     if (!editing) return;
-    const tray = h('div', { class: 'ttray', 'aria-label': 'Unplaced subjects' },
-      items.length ? items.map(({ p, left }) => {
-        const s = { grade_id: p.grade_id, subject_id: p.subject_id, teacher_id: p.teacher_id, room_id: p.room_id };
-        const el = h('div', { class: `tchip ${colour(s)}${picked?.kind === 'plan' && picked.id === p.id ? ' picked' : ''}` },
-          h('button', { type: 'button', class: 'tchip-body', 'aria-label': `Place ${gradeOf(p.grade_id).name} ${subjectOf(p.subject_id).name}`, onclick: () => { picked = picked?.id === p.id ? null : { kind: 'plan', id: p.id }; draw(); } },
-            h('b', {}, `${gradeOf(p.grade_id).name} · ${subjectOf(p.subject_id).name}`), h('small', {}, `${short(staffOf(p.teacher_id)?.name) || 'Unassigned'} · ${left} left`)),
-          h('button', { type: 'button', class: 'tchip-x', 'aria-label': 'Edit subject', title: 'Edit teacher, room or periods', onclick: () => editPlan(p) }, '✎'));
-        draggable(el, { kind: 'plan', id: p.id });
+    const items = plan.filter(inView).map((p) => ({ p, left: p.periods_per_week - working.filter((x) => x.grade_id === p.grade_id && x.subject_id === p.subject_id).length }))
+      .sort((a, b) => gradeOf(a.p.grade_id).position - gradeOf(b.p.grade_id).position || subjectOf(a.p.subject_id).position - subjectOf(b.p.subject_id).position);
+    const total = items.reduce((a, x) => a + Math.max(0, x.left), 0);
+    const checklist = h('ul', { class: 'tcheck', style: 'list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px' },
+      items.map(({ p, left }) => h('li', { class: 'row', style: 'gap: 8px' },
+        h('span', { 'aria-hidden': 'true', style: `width: 18px; text-align: center; color: ${left > 0 ? '#A85400' : '#2E7D4F'}` }, left > 0 ? '○' : '✓'),
+        h('span', { style: left > 0 ? '' : 'color: #8A8290; text-decoration: line-through' }, `${gradeOf(p.grade_id).name} · ${subjectOf(p.subject_id).name}`),
+        h('small', { class: 'muted' }, left > 0 ? `${left} left` : 'All placed'),
+        h('button', { type: 'button', class: 'btn s', 'aria-label': 'Edit teacher, room or periods', title: 'Edit teacher, room or periods', onclick: () => editPlan(p) }, '✎'))));
+    const holding = h('div', { class: 'ttray', 'aria-label': 'Holding area', style: 'min-height: 56px' },
+      buffer.length ? buffer.map((b) => {
+        const el = h('div', { class: `tchip ${colour(b)}` }, h('div', { class: 'tchip-body' }, chipText(b)));
+        draggable(el, { kind: 'buffer', bid: b.bid });
         return el;
-      }) : h('span', { class: 'muted small' }, 'Every subject has all its periods placed. Drag a period here to unplace it.'));
-    dropTarget(tray, (what) => { if (what.kind === 'slot') unplace(what.uid); });
+      }) : h('span', { class: 'muted small' }, 'Drop a class here to park it while you move others around.'));
+    dropTarget(holding, (what) => { if (what.kind === 'slot') park(what.uid); });
+    const toggle = btn(rearrange ? 'Done rearranging' : 'Rearrange', { small: true, primary: rearrange, icon: 'edit', onclick: () => {
+      if (rearrange && buffer.length) { toast(`${buffer.length} parked class${buffer.length === 1 ? '' : 'es'} went back to the checklist`); buffer.length = 0; }
+      rearrange = !rearrange; draw();
+    } });
     mount(trayBox, card(h('span', { class: 'row', style: 'width: 100%; justify-content: space-between' },
-      h('span', {}, 'Unplaced subjects ', h('span', { class: 'count tag' }, total)),
-      btn('Add subject', { small: true, icon: 'plus', onclick: addSubject })),
-    h('p', { class: 'muted small', style: 'margin: 0' }, 'Drag a subject into a period, or click it and then click a period. Drag a placed period back here to unplace it.'), tray));
+      h('span', {}, 'Classes to place ', h('span', { class: 'count tag' }, total)), toggle),
+    h('p', { class: 'muted small', style: 'margin: 0' }, rearrange
+      ? 'Drag classes between periods. Park a class in the holding area while you make room for it.'
+      : 'Type a class into an empty period to place it. Turn on Rearrange to drag placed classes around.'),
+    checklist, rearrange ? [h('b', { class: 'small' }, 'Holding area'), holding] : null));
   }
 
   function drawConflicts(list) {
@@ -221,7 +240,7 @@ export async function render(ctx) {
     mount(statusBox, h('div', { class: 'tt-status', role: 'status' },
       h('div', { class: 'tt-stat' }, status?.published ? tag(`Published ${fmtDMY(status.published_at)}`, 'ok') : tag('Draft · not published', 'warn'), changes),
       h('div', { class: 'tt-stat' }, left ? [h('b', {}, `${left} period${left === 1 ? '' : 's'} still to place`), h('span', { class: 'muted small' }, where),
-        editing ? h('span', { class: 'muted small' }, '· drag them from Unplaced subjects below') : btn('Place them', { small: true, href: url({ edit: '1' }) })]
+        editing ? h('span', { class: 'muted small' }, '· type them into periods from the list below') : btn('Place them', { small: true, href: url({ edit: '1' }) })]
         : h('span', {}, '✓ Every period is placed')),
       h('div', { class: 'tt-stat' }, clashes ? [h('b', { class: 'bad-text' }, h('span', { 'aria-hidden': 'true' }, '⚠ '), `${clashes} clash${clashes === 1 ? '' : 'es'}`),
         btn('Review clashes', { small: true, href: '#conflicts' })] : h('span', {}, '✓ No clashes'))));
@@ -339,8 +358,8 @@ export async function render(ctx) {
 
   mount(ctx.main, h('div', { class: 'stack' },
     pageHead(editing ? 'Arrange classes' : 'Timetable',
-      editing ? 'Drag subjects into periods. Publishing updates every teacher’s timetable.' : describe[by],
-      editing ? [discard, save] : [btn('Change period times', { icon: 'cal', href: 'AdminTerms.html?view=times' }), btn('Arrange classes', { primary: true, icon: 'edit', href: url({ edit: '1' }) })]),
+      editing ? 'Type classes into periods, or turn on Rearrange to drag them. Publishing updates every teacher’s timetable.' : describe[by],
+      editing ? [discard, save] : [btn('Change period times', { icon: 'cal', href: 'AdminTerms.html?view=times' }), btn('Add Subject', { icon: 'plus', href: 'AdminTerms.html' }), btn('Arrange classes', { primary: true, icon: 'edit', href: url({ edit: '1' }) })]),
     statusBox,
     h('div', { class: 'tt-filters' },
       h('div', { class: 'tt-filter' }, h('span', { class: 'tt-flabel' }, 'View'), viewSeg),

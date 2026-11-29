@@ -1,8 +1,8 @@
 // Admissions (admin): applications list, application detail with enrolment, new application.
 import { db, must, h, mount, param, go, getGrades, getCurrentYear, getClasses, className, fmtDMY, isoDate, btn, card, table, tabs, tag,
   pageHead, backLink, emptyState, input, select, field, textarea, checkbox, modal, toast, busy, confirmBox, downloadCSV,
-  uploadDocument, openDocument, logActivity, readAadhaar } from '../lib.js';
-import { APP_STATUS, appTag } from './enrollment.js';
+  uploadDocument, openDocument, logActivity, readAadhaar, icon } from '../lib.js';
+import { APP_STATUS, appTag, KIND } from './enrollment.js';
 import { siblingPicker } from './assign.js';
 
 const DOCS = [['birth', 'Birth certificate'], ['tc', 'Transfer certificate (TC)'], ['aadhaar', 'Aadhaar (masked)'], ['report', 'Previous report card']];
@@ -14,36 +14,118 @@ async function nextAppNo() {
   return 'APP-' + String(n).padStart(4, '0');
 }
 
-async function list(ctx) {
-  const grades = await getGrades();
-  const status = param('status') || 'all';
-  const grade = param('grade') || '';
-  const sort = param('sort') || 'new';
-  const all = must(await db.from('applications').select('*, grade:grade_levels(name)'));
-  const counts = Object.fromEntries(Object.keys(APP_STATUS).map((k) => [k, all.filter((a) => a.status === k).length]));
-  let rows = all.filter((a) => (status === 'all' || a.status === status) && (!grade || a.grade_id === +grade));
-  rows.sort((a, b) => (sort === 'name' ? a.full_name.localeCompare(b.full_name) : sort === 'old' ? a.applied_on.localeCompare(b.applied_on) : b.applied_on.localeCompare(a.applied_on)));
-  const url = (q) => 'AdminAdmissions.html?' + new URLSearchParams({ status, grade, sort, ...q });
-  const yearName = all.find((a) => a.year_name)?.year_name;
-  const action = (a) => ({ new: 'Review', in_review: 'Review', draft: 'Continue', accepted: 'Enroll', rejected: 'View', enrolled: 'Profile' })[a.status];
+// Admissions landing: three big starts, a dated log of everything done, and a side
+// column listing admissions, transfers and withdrawals by stage.
+const TR_STATUS = { draft: ['Draft', ''], pending: ['Pending', 'warn'], completed: ['Completed', 'ok'], cancelled: ['Cancelled', 'bad'] };
+const PER_PAGE = 20;
+const appPct = (a) => {
+  if (a.status === 'enrolled') return 100;
+  const docs = DOCS.filter(([k]) => docState(a.documents?.[k]) === 'uploaded').length;
+  const details = [a.full_name, a.dob, a.grade_id, a.guardians?.length].filter(Boolean).length;
+  const stage = { draft: 0, new: 1, in_review: 2, accepted: 3 }[a.status] || 0;
+  return Math.round(((details + docs + stage) / 12) * 100);
+};
+const trPct = (t) => (t.status === 'completed' ? 100 : t.status === 'pending' ? 80 : Math.max(0, (t.step - 1) * 20));
+const wdPct = (w) => (w.status === 'completed' ? 100 : 75);
+// A small ring showing how much of an application is done.
+export function ring(pct) {
+  const r = 9, c = 2 * Math.PI * r;
+  const svg = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="${r}" fill="none" stroke="#E6E2DE" stroke-width="3"/>`
+    + `<circle cx="12" cy="12" r="${r}" fill="none" stroke="${pct >= 100 ? '#2E7D4F' : '#FF911E'}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 12 12)"/></svg>`;
+  const s = h('span', { class: 'row', style: 'gap: 6px', title: `${pct}% complete` });
+  s.innerHTML = svg;
+  s.append(h('span', { class: 'small' }, `${pct}%`));
+  return s;
+}
+const GROUPS = [
+  ['Admissions', [['adm-all', 'All'], ['adm-progress', 'In progress'], ['adm-enrolled', 'Enrolled']]],
+  ['Transfers', [['tr-all', 'All'], ['tr-progress', 'In progress'], ['tr-done', 'Transfer Complete']]],
+  ['Withdrawals', [['wd-all', 'All'], ['wd-progress', 'In progress'], ['wd-done', 'Withdrawal Complete']]],
+];
 
+function sideColumn(ctx, view, counts) {
+  let aside = ctx.aside;
+  if (!aside) {
+    aside = h('aside', { 'aria-label': 'Applications', style: 'width: 232px;flex-shrink: 0;background: #FFFFFF;border-right: 1px solid #E6E2DE;padding: 20px 14px;box-sizing: border-box;display: flex;flex-direction: column;gap: 14px' });
+    ctx.main.before(aside);
+    ctx.aside = aside;
+  }
+  mount(aside, h('div', { class: 'side-card side-dark' },
+    h('a', { class: 'side-link', href: 'AdminAdmissions.html', 'aria-current': view ? undefined : 'true' }, h('span', {}, 'Overview')),
+    GROUPS.map(([label, items]) => [h('div', { class: 'side-sep' }), h('div', { class: 'side-h' }, label),
+      items.map(([k, l]) => h('a', { class: 'side-link', href: `AdminAdmissions.html?view=${k}`, 'aria-current': view === k ? 'true' : undefined },
+        h('span', {}, l), h('small', {}, String(counts[k]))))])));
+}
+
+async function list(ctx) {
+  const view = param('view') || '';
+  const [apps, trs, wds, log] = await Promise.all([
+    db.from('applications').select('*, grade:grade_levels(name)').order('applied_on', { ascending: false }).then(must),
+    db.from('transfers').select('*').neq('status', 'cancelled').order('created_at', { ascending: false }).then(must),
+    db.from('withdrawals').select('*').order('created_at', { ascending: false }).then(must),
+    db.from('activity_log').select('*').order('at', { ascending: false }).order('created_at', { ascending: false }).then(must),
+  ]);
+  const sets = {
+    'adm-all': apps, 'adm-progress': apps.filter((a) => ['draft', 'new', 'in_review', 'accepted'].includes(a.status)), 'adm-enrolled': apps.filter((a) => a.status === 'enrolled'),
+    'tr-all': trs, 'tr-progress': trs.filter((t) => ['draft', 'pending'].includes(t.status)), 'tr-done': trs.filter((t) => t.status === 'completed'),
+    'wd-all': wds, 'wd-progress': wds.filter((w) => w.status === 'awaiting_tc'), 'wd-done': wds.filter((w) => w.status === 'completed'),
+  };
+  sideColumn(ctx, view, Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, v.length])));
+
+  if (!view) {
+    const page = Math.max(1, Number(param('p')) || 1);
+    const pages = Math.max(1, Math.ceil(log.length / PER_PAGE));
+    const rows = log.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+    const big = (label, href) => h('a', { class: 'btn p', href, style: 'flex: 1; justify-content: center; padding: 22px 16px; font-size: 16px' }, icon('plus'), label);
+    mount(ctx.main, h('div', { class: 'stack' },
+      pageHead('Admissions', 'Start an admission, transfer or withdrawal, and see everything done so far.'),
+      h('div', { class: 'row', style: 'gap: 12px; align-items: stretch' },
+        big('Start New Admission', 'AdminNewApplication.html'), big('Start New Transfer', 'AdminNewTransfer.html'), big('Start New Withdrawal', 'AdminWithdrawals.html?new=1')),
+      h('h2', { style: 'margin: 8px 0 0; font-size: 18px' }, 'All actions'),
+      log.length ? table([
+        { label: 'Date', render: (r) => fmtDMY(r.at) }, { label: 'Type', key: 'kind' }, { label: 'Student', th: true, render: (r) => r.student_name || '—' },
+        { label: 'What happened', render: (r) => r.detail || '—' }, { label: 'By', render: (r) => r.by_name || '—' },
+      ], rows) : emptyState('Nothing yet', 'Admissions, transfers and withdrawals will be listed here as they happen.'),
+      pages > 1 ? h('div', { class: 'row', style: 'justify-content: space-between' },
+        h('span', { class: 'muted small' }, `Page ${page} of ${pages} · ${log.length} actions`),
+        h('div', { class: 'row' }, page > 1 ? btn('Previous', { small: true, href: `AdminAdmissions.html?p=${page - 1}` }) : null,
+          page < pages ? btn('Next', { small: true, href: `AdminAdmissions.html?p=${page + 1}` }) : null)) : null));
+    return;
+  }
+
+  const rows = sets[view] || [];
+  const [groupLabel, items] = GROUPS.find(([, xs]) => xs.some(([k]) => k === view)) || GROUPS[0];
+  const title = `${groupLabel} · ${items.find(([k]) => k === view)[1]}`;
+  const progress = view.endsWith('progress');
+  let cols, startBtn;
+  if (view.startsWith('adm')) {
+    startBtn = btn('Start New Admission', { primary: true, icon: 'plus', href: 'AdminNewApplication.html' });
+    const href = (a) => (a.status === 'enrolled' && a.student_id ? `AdminStudent.html?id=${a.student_id}` : a.status === 'draft' ? `AdminNewApplication.html?id=${a.id}` : `AdminApplication.html?id=${a.id}`);
+    cols = [{ label: 'Applicant', th: true, render: (a) => h('a', { href: href(a) }, a.full_name) },
+      { label: 'Grade applied', render: (a) => a.grade?.name || '—' }, { label: 'Applied on', render: (a) => fmtDMY(a.applied_on) },
+      progress ? { label: 'Progress', render: (a) => ring(appPct(a)) } : { label: 'Status', render: (a) => appTag(a.status) },
+      { label: '', render: (a) => btn(a.status === 'enrolled' ? 'Profile' : a.status === 'draft' ? 'Continue' : 'Open', { small: true, href: href(a) }) }];
+  } else if (view.startsWith('tr')) {
+    startBtn = btn('Start New Transfer', { primary: true, icon: 'plus', href: 'AdminNewTransfer.html' });
+    const href = (t) => (t.status === 'draft' ? `AdminNewTransfer.html?id=${t.id}` : `AdminTransfers.html?kind=${t.kind}`);
+    cols = [{ label: 'Student', th: true, render: (t) => h('a', { href: href(t) }, t.student_name) }, { label: 'Type', render: (t) => KIND[t.kind] },
+      { label: 'From → To', render: (t) => `${t.from_place || '—'} → ${t.to_place || '—'}` }, { label: 'Effective date', render: (t) => fmtDMY(t.effective_on) },
+      progress ? { label: 'Progress', render: (t) => ring(trPct(t)) } : { label: 'Status', render: (t) => tag(...TR_STATUS[t.status]) },
+      { label: '', render: (t) => btn(t.status === 'draft' ? 'Continue' : 'Open', { small: true, href: href(t) }) }];
+  } else {
+    startBtn = btn('Start New Withdrawal', { primary: true, icon: 'plus', href: 'AdminWithdrawals.html?new=1' });
+    cols = [{ label: 'Student', th: true, render: (w) => (w.student_id ? h('a', { href: `AdminStudent.html?id=${w.student_id}` }, w.student_name) : w.student_name) },
+      { label: 'Grade', render: (w) => w.grade_name || '—' }, { label: 'Last day', render: (w) => fmtDMY(w.last_day) }, { label: 'Reason', key: 'reason' },
+      progress ? { label: 'Progress', render: (w) => ring(wdPct(w)) } : { label: 'Status', render: (w) => (w.status === 'awaiting_tc' ? tag('Awaiting TC', 'warn') : tag('Withdrawal complete', 'ok')) },
+      { label: '', render: (w) => (w.status === 'awaiting_tc' ? btn('TC issued', { small: true, primary: true, onclick: async () => {
+        must(await db.from('withdrawals').update({ status: 'completed' }).eq('id', w.id));
+        await logActivity(ctx.me, 'Withdrawal', w.student_name, 'Transfer certificate issued');
+        toast('Marked as issued'); list(ctx);
+      } }) : null) }];
+  }
   mount(ctx.main, h('div', { class: 'stack' },
-    pageHead('Admissions', `Move applicants from application to enrolled student${yearName ? ' · Admissions for ' + yearName : ''}`, [
-      btn('New Application', { primary: true, icon: 'plus', href: 'AdminNewApplication.html' })]),
-    tabs([['all', 'All', all.length], ...Object.entries(APP_STATUS).filter(([k]) => k !== 'draft' || counts.draft).map(([k, [l]]) => [k, l, counts[k]])], status, null, { hrefFor: (k) => url({ status: k }) }),
-    h('div', { class: 'row' }, h('span', { class: 'muted small' }, 'Grade applied'),
-      select([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], grade, { style: 'width: auto', onchange: (e) => go(url({ grade: e.target.value })) }),
-      h('span', { class: 'muted small' }, 'Sort by'),
-      select([['new', 'Newest first'], ['old', 'Oldest first'], ['name', 'Name']], sort, { style: 'width: auto', onchange: (e) => go(url({ sort: e.target.value })) })),
-    all.length ? table([
-      { label: 'Applicant', th: true, render: (a) => h('a', { href: `AdminApplication.html?id=${a.id}` }, a.full_name) },
-      { label: 'Grade applied', render: (a) => a.grade?.name || '—' },
-      { label: 'Applied on', render: (a) => fmtDMY(a.applied_on) },
-      { label: 'Guardian', render: (a) => a.guardians?.[0] ? `${a.guardians[0].name} (${a.guardians[0].relation})` : '—' },
-      { label: 'Status', render: (a) => appTag(a.status) },
-      { label: '', render: (a) => btn(action(a), { small: true, primary: a.status === 'accepted', href: a.status === 'enrolled' && a.student_id ? `AdminStudent.html?id=${a.student_id}` : a.status === 'draft' ? `AdminNewApplication.html?id=${a.id}` : `AdminApplication.html?id=${a.id}` }) },
-    ], rows, { empty: 'No applications with this status.' })
-      : emptyState('No applications yet', 'New applications from parents or the office will appear here.', btn('New Application', { primary: true, icon: 'plus', href: 'AdminNewApplication.html' }))));
+    pageHead(title, `${rows.length} ${rows.length === 1 ? 'record' : 'records'}`, [startBtn]),
+    rows.length ? table(cols, rows) : emptyState('Nothing here', 'Records at this stage will be listed here.')));
 }
 
 // The applicant's details, laid out like the student profile's Personal &
@@ -260,7 +342,7 @@ async function newApplication(ctx) {
     }
     must(await db.from('applications').update({ documents }).eq('id', saved.id));
     if (status === 'new') await logActivity(ctx.me, 'Admission', row.full_name, 'Application received');
-    go(status === 'new' ? `AdminApplication.html?id=${saved.id}` : 'AdminAdmissions.html?status=draft');
+    go(status === 'new' ? `AdminApplication.html?id=${saved.id}` : 'AdminAdmissions.html?view=adm-progress');
   };
   const draftBtn = btn('Save Draft', { onclick: () => busy(draftBtn, save('draft'), 'Draft saved').catch(() => {}) });
   const submitBtn = btn('Submit Application', { primary: true, onclick: () => busy(submitBtn, save('new')).catch(() => {}) });

@@ -128,7 +128,7 @@ export async function render(ctx) {
   const service = yearsSince(s.joined_on);
 
   const sections = [
-    backLink('Back to Staff', `AdminStaff.html?tab=${teacher ? 'teachers' : 'admins'}`),
+    backLink('Back to Staff', 'AdminStaff.html'),
     h('div', { class: 'spread', style: 'align-items: flex-start' },
       h('div', { class: 'row', style: 'align-items: flex-start; gap: 18px' }, photoBox,
         h('div', { class: 'stack', style: 'gap: 10px' }, h('h1', { style: 'margin: 0; font-size: 26px' }, s.name), h('div', { class: 'row' }, roleTags),

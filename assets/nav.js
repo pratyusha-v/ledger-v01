@@ -10,18 +10,13 @@ const admin = page.startsWith('Admin');
 // `pages` are the deeper pages that belong to it. The first link is the landing page.
 const ADMIN_SECTIONS = {
   dashboard: { pages: ['AdminDashboard'] },
-  admissions: {
-    links: [['AdminAdmissions', 'Applications'], ['AdminNewApplication', 'New Application'], ['AdminTransfers', 'Transfers'],
-      ['AdminWithdrawals', 'Withdrawals'], ['AdminEnrollment', 'Enrollment Overview']],
-    pages: ['AdminApplication', 'AdminNewTransfer'],
-  },
+  admissions: { pages: ['AdminAdmissions', 'AdminNewApplication', 'AdminApplication', 'AdminTransfers', 'AdminNewTransfer', 'AdminWithdrawals', 'AdminEnrollment'] },
   students: { pages: ['AdminSearchStart', 'AdminSearch', 'AdminStudent'] },
   classes: {
-    links: [['AdminAllClassesStart', 'Classes'], ['AdminTerms', 'Subjects'], ['AdminAttendance', 'Student Attendance']],
-    pages: ['AdminAllClassesResults', 'AdminAllClasses', 'AdminMain', 'AdminTestDetail', 'AdminNewTest', 'AdminAddTest', 'AdminAddExtraTest', 'AdminMarks'],
+    pages: ['AdminAllClassesStart', 'AdminAttendance', 'AdminAllClassesResults', 'AdminAllClasses', 'AdminMain', 'AdminTestDetail', 'AdminNewTest', 'AdminAddTest', 'AdminAddExtraTest', 'AdminMarks'],
   },
-  timetable: { links: [['AdminTimetable', 'Timetable'], ['AdminTerms?view=times', 'Terms and Period Times'], ['AdminRooms', 'Rooms']] },
-  staff: { links: [['AdminStaff', 'Staff Directory'], ['AdminStaffAttendance', 'Staff Attendance'], ['AdminRoles', 'Roles and Permissions']], pages: ['AdminStaffProfile'] },
+  timetable: { pages: ['AdminTimetable', 'AdminTerms', 'AdminRooms'] },
+  staff: { pages: ['AdminStaff', 'AdminStaffAttendance', 'AdminRoles', 'AdminStaffProfile'] },
   archive: { links: [['AdminPastYears', 'Past Academic Years'], ['AdminFormerStudents', 'Former Students'], ['AdminReports', 'Reports']] },
 };
 // Teachers: their own classes (gradebooks, tests, marks, attendance), every other
@@ -122,7 +117,7 @@ function decorate() {
   if (!section && OTHER[page]) trail.push(['Dashboard', `${HOME}.html`]);
   parents.forEach((p) => trail.push(p));
   // Attendance and test-form pages keep only the back link, no breadcrumb trail.
-  const noTrail = ['Attendance', 'AttendanceView', 'AddTest', 'AddExtraTest', 'Marks'].includes(page.replace(/^Admin/, ''));
+  const noTrail = ['Attendance', 'AttendanceView', 'AddTest', 'AddExtraTest', 'Marks', 'StaffAttendance', 'Roles', 'StaffProfile'].includes(page.replace(/^Admin/, ''));
   const crumbs = trail.length && !noTrail ? h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('ol', {},
     trail.map(([label, href]) => h('li', {}, h('a', { href }, label))),
     h('li', {}, h('span', { 'aria-current': 'page' }, tab ? tab[1] : CRUMB[page] || named)))) : null;
@@ -130,7 +125,9 @@ function decorate() {
   const old = main.querySelector(':scope > .crumbs');
   if (old?.textContent !== crumbs?.textContent) { old?.remove(); if (crumbs) main.prepend(crumbs); }
   // Detail pages (not a section's own tabs) always offer a way back up.
-  if (section && !isLanding && !tab && !main.querySelector('.back')) {
+  // Staff Directory, Staff Attendance and Roles are tabs of one page: no back link between them.
+  const peerTab = ['AdminStaffAttendance', 'AdminRoles'].includes(page);
+  if (section && !isLanding && !tab && !peerTab && !main.querySelector('.back')) {
     const [label, href] = parents.at(-1) || [sectionLabel, `${landing}.html`];
     (main.querySelector(':scope > .crumbs + *') || main).prepend(backLink(`Back to ${label}`, href));
   }

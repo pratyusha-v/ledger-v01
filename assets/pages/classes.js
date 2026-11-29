@@ -1,5 +1,5 @@
-// All Subjects (teachers) / Classes & Grades (admins): find any class this year by grade, subject and teacher.
-import { db, must, h, mount, param, getCurrentYear, getClasses, getGrades, getPeriods, field, combo, similar, btn, table, pageHead } from '../lib.js';
+// All Subjects (teachers) / All Class Records (admins): find any class this year by grade, subject and teacher.
+import { db, must, h, mount, param, getCurrentYear, getClasses, getGrades, getPeriods, field, combo, similar, btn, table, pageHead, isoDate, tag } from '../lib.js';
 import { SEARCH_KEY } from './common.js';
 import { DAYS, currentTerm } from './scheduling.js';
 
@@ -36,6 +36,12 @@ async function browse(ctx) {
       : h('span', { class: 'muted small' }, 'Not on the timetable');
   };
 
+  // Admins: has today's attendance been taken for each class that meets today?
+  const dow = new Date().getDay();
+  const marked = ctx.isAdmin ? new Set(must(await db.from('attendance').select('grade_id').eq('on_date', isoDate())).map((x) => x.grade_id)) : null;
+  const todayCell = (c) => (!slotsOf(c).some((x) => x.day === dow) ? h('span', { class: 'muted small' }, 'No class today')
+    : marked.has(c.grade_id) ? tag('Done', 'ok') : btn('Take Attendance', { small: true, primary: true, href: ctx.link('Attendance', { grade: c.grade_id, class: c.id }) }));
+
   // Ledger dropdowns: click for every option, or type for close and similar matches.
   const names = (list) => [...new Set(list)].sort((a, b) => a.localeCompare(b));
   const gradeSel = combo([['', 'All grades'], ...grades.map((g) => [g.id, g.name])], { value: param('grade') || '', label: 'Grade' });
@@ -62,6 +68,7 @@ async function browse(ctx) {
         { label: 'Room No.', render: roomOf },
         { label: 'Class Times', render: timesOf },
         { label: 'Students', cls: 'num', render: count },
+        ...(marked ? [{ label: 'Attendance Taken Today?', render: todayCell }] : []),
       ], rows, { empty: ctx.isAdmin ? 'No classes match. Try another grade, subject or teacher.' : 'No subjects match. Try another grade, subject or teacher.' })));
   };
   [gradeSel, subjIn, teachIn].forEach((el) => el.addEventListener('input', draw));
@@ -70,7 +77,7 @@ async function browse(ctx) {
   const search = btn('Search', { primary: true, icon: 'search', onclick: () => { draw(); results.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 
   mount(ctx.main, h('div', { class: 'stack' },
-    ctx.isAdmin ? pageHead('Classes & Grades', `Every class in the school this year (${current.name}). Open a subject to see its gradebook, tests and marks.`)
+    ctx.isAdmin ? pageHead('All Class Records', `Every class in the school this year (${current.name}). Open a subject to see its gradebook, tests and marks.`)
       : pageHead('All Subjects', `Records for the current school year (${current.name}) only. You can view marks for every subject, and edit them only for subjects you teach.`),
     h('section', { class: 'card card-dark' }, h('div', { class: 'sh' }, 'Search'),
       h('div', { style: 'display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 20px; align-items: end' },
